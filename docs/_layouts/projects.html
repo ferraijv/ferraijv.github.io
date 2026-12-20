@@ -16,7 +16,11 @@ layout: default
         </div>
         <h3><a href="{{ project.url | relative_url }}">{{ project.title }}</a></h3>
         <p>{{ project.description | default: project.excerpt | strip_html | truncatewords: 28 }}</p>
-        <a class="text-link" href="{{ project.url | relative_url }}">Open project →</a>
+        {% if project.play_url %}
+          <a class="text-link" href="{{ project.play_url | relative_url }}">Play now →</a>
+        {% else %}
+          <a class="text-link" href="{{ project.url | relative_url }}">Open project →</a>
+        {% endif %}
       </article>
     {%- endfor -%}
   </div>
