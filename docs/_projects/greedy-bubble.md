@@ -13,4 +13,4 @@ Press and hold with a finger or mouse to inflate a bubble. Release to lock it in
 
 Big bubbles earn higher multipliers. Release just before an approaching spike hits for a 150-point bonus. Clearing a level quickly earns extra points, but you can take as long as you like.
 
-The game runs in your browser and saves your best score and awards on this device.
+Play on a phone or computer without installing anything. Your browser saves your best score and awards on this device.
