@@ -1,0 +1,2703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#02060c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2302060c'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%232ef2d6' stroke-width='2.5' opacity='0.5'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='13' fill='%230d2638' stroke='%237bf5e4' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='37' r='3.5' fill='%23f6b73c'/%3E%3C/svg%3E" />
+  <title>BLIND DIVE — Abyssal Sonar Arcade</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      background: #02060c;
+      color: #e6f4f1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .dive-viewport {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    @media (max-width: 540px) {
+      .dive-viewport {
+        padding: 0;
+      }
+    }
+
+    /* Concrete default height prevents 0px collapse inside auto-sized mobile iframes */
+    .dive-frame {
+      position: relative;
+      width: 100%;
+      max-width: 460px;
+      height: 640px;
+      min-height: 520px;
+      background: #02060c;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(46, 242, 214, 0.16);
+      touch-action: none;
+    }
+
+    @media (max-width: 540px) {
+      .dive-frame {
+        max-width: 100%;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    canvas#gameCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .glass-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background:
+        radial-gradient(ellipse at center, transparent 58%, rgba(1, 3, 7, 0.68) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, 0.014) 0px,
+          rgba(255, 255, 255, 0.014) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+    }
+
+    /* HUD */
+    .hud-layer {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      color: #e6f4f1;
+      transition: opacity 0.2s ease;
+    }
+
+    .hud-layer.hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-score-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-score-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .hud-score-val {
+      font-size: 26px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #e6f4f1;
+    }
+
+    .hud-mult {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #0a2333;
+      color: #2ef2d6;
+      border: 1px solid rgba(46, 242, 214, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-subrow {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #7fa7a8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-zone {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 11px;
+      color: #5ac9c0;
+    }
+
+    .hud-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(3, 12, 22, 0.78);
+      border: 1px solid rgba(46, 242, 214, 0.22);
+      color: #9fd2cf;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0;
+    }
+
+    .hud-btn:hover {
+      color: #2ef2d6;
+      border-color: rgba(46, 242, 214, 0.45);
+    }
+
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-hint {
+      text-align: center;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(126, 219, 208, 0.92);
+      transition: opacity 0.45s ease;
+    }
+
+    .hud-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .meter-box {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .meter-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .meter-label { color: #7fa7a8; }
+    .meter-val-gold { color: #f6b73c; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .meter-val-threat { color: #5ac9c0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .meter-track {
+      height: 6px;
+      width: 100%;
+      border-radius: 999px;
+      background: #091a28;
+      overflow: hidden;
+      border: 1px solid rgba(46, 242, 214, 0.16);
+    }
+
+    .meter-fill-gold {
+      height: 100%;
+      width: 0%;
+      background: #f6b73c;
+      transition: width 0.08s linear;
+    }
+
+    .meter-fill-red {
+      height: 100%;
+      width: 0%;
+      background: #ff425e;
+      transition: width 0.14s ease;
+    }
+
+    /* OVERLAYS */
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 18px;
+      overflow-y: auto;
+      background: radial-gradient(circle at 50% 35%, rgba(4, 20, 34, 0.78), rgba(1, 5, 11, 0.92));
+      color: #e6f4f1;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay-panel.over-layer {
+      z-index: 30;
+    }
+
+    .overlay-panel.hidden-panel {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .logo-wrap {
+      position: relative;
+      width: 82px;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .sonar-logo-ring,
+    .sonar-logo-ring-2 {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(46, 242, 214, 0.55);
+      animation: sonarRingPulse 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .sonar-logo-ring-2 {
+      border-color: rgba(46, 242, 214, 0.35);
+      animation-delay: 1.6s;
+    }
+
+    @keyframes sonarRingPulse {
+      0% { transform: scale(0.38); opacity: 0.8; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    .logo-core {
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      background: #061826;
+      border: 1px solid rgba(46, 242, 214, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 24px rgba(46, 242, 214, 0.22);
+    }
+
+    .title-heading {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: #e6f4f1;
+      text-align: center;
+    }
+
+    .title-sub {
+      margin: 0 0 18px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #8ab4b5;
+      text-align: center;
+      max-width: 300px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+      max-width: 316px;
+      margin-bottom: 14px;
+    }
+
+    .mode-tab {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(5, 18, 30, 0.84);
+      border: 1px solid rgba(46, 242, 214, 0.2);
+      color: #9cb9bc;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab.active {
+      background: rgba(46, 242, 214, 0.15);
+      color: #2ef2d6;
+      border-color: rgba(46, 242, 214, 0.6);
+    }
+
+    .mode-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .mode-sub {
+      font-size: 11px;
+      color: #7fa7a8;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rules-box {
+      width: 100%;
+      max-width: 316px;
+      border-radius: 12px;
+      background: rgba(4, 16, 28, 0.9);
+      border: 1px solid rgba(46, 242, 214, 0.16);
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .rule-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: #c5dedc;
+    }
+
+    .rule-num {
+      color: #2ef2d6;
+      font-weight: 800;
+      width: 18px;
+      flex-shrink: 0;
+    }
+
+    .rule-num.gold { color: #f6b73c; }
+    .text-bright { color: #e6f4f1; font-weight: 700; }
+    .text-gold { color: #f6b73c; font-weight: 700; }
+
+    .btn-sonar {
+      width: 100%;
+      max-width: 316px;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #2ef2d6;
+      color: #021117;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(46, 242, 214, 0.3);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-sonar:active {
+      transform: scale(0.97);
+    }
+
+    .records-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: #7fa7a8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .records-row strong { color: #e6f4f1; }
+    .records-row .depth-rec { color: #2ef2d6; }
+
+    /* GAME OVER CARD */
+    .over-card {
+      width: 100%;
+      max-width: 332px;
+      border-radius: 16px;
+      background: rgba(4, 17, 29, 0.96);
+      border: 1px solid rgba(46, 242, 214, 0.22);
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .over-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .over-mode {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: #5ac9c0;
+    }
+
+    .over-badge {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(246, 183, 60, 0.2);
+      color: #f6b73c;
+      border: 1px solid rgba(246, 183, 60, 0.45);
+    }
+
+    .over-headline {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ff425e;
+    }
+
+    .over-cause {
+      margin: 0 0 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #9cb9bc;
+    }
+
+    .over-score-box {
+      border-radius: 12px;
+      background: #020911;
+      border: 1px solid rgba(46, 242, 214, 0.14);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .over-score-lbl {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #7fa7a8;
+    }
+
+    .over-score-num {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #e6f4f1;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .stat-cell {
+      border-radius: 10px;
+      background: #061726;
+      border: 1px solid rgba(46, 242, 214, 0.12);
+      padding: 9px 6px;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #7fa7a8;
+    }
+
+    .stat-val {
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+      color: #e6f4f1;
+    }
+
+    .stat-val.cyan { color: #2ef2d6; }
+    .stat-val.gold { color: #f6b73c; }
+
+    .trace-box {
+      border-radius: 10px;
+      background: #020911;
+      border: 1px solid rgba(46, 242, 214, 0.14);
+      padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+
+    .trace-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #7fa7a8;
+      margin-bottom: 4px;
+    }
+
+    .trace-strip {
+      font-size: 14px;
+      letter-spacing: 0.1em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .over-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .over-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(6, 20, 34, 0.86);
+      color: #b7ded8;
+      border: 1px solid rgba(46, 242, 214, 0.25);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    .desktop-footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #7fa7a8;
+    }
+
+    @media (max-width: 540px) {
+      .desktop-footer {
+        display: none;
+      }
+    }
+
+    .is-hidden { display: none !important; }
+
+    .mult-pop {
+      animation: multPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes multPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.26); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <main class="dive-viewport">
+    <div id="diveFrame" class="dive-frame">
+      <canvas id="gameCanvas"></canvas>
+      <div class="glass-overlay"></div>
+
+      <!-- In-Game HUD -->
+      <div id="hudLayer" class="hud-layer hud-hidden">
+        <div class="hud-top">
+          <div class="hud-score-col">
+            <div class="hud-score-row">
+              <span id="hudScore" class="hud-score-val">0</span>
+              <span id="hudMult" class="hud-mult">×1</span>
+            </div>
+            <div class="hud-subrow">
+              <span id="hudDepth">0m</span>
+              <span style="opacity:0.4">•</span>
+              <span id="hudZone" class="hud-zone">TWILIGHT SHELF</span>
+            </div>
+          </div>
+
+          <div class="hud-controls">
+            <button id="btnMute" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio" class="no-steer hud-btn">
+              <svg id="iconSoundOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg id="iconSoundOff" class="is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+            </button>
+            <button id="btnPauseMenu" type="button" title="Abort Dive" aria-label="Abort Dive" class="no-steer hud-btn">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div id="hudHint" class="hud-hint">
+            Hold &amp; drag to steer • Release to ping
+          </div>
+
+          <div class="hud-bars">
+            <div class="meter-box">
+              <div class="meter-header">
+                <span class="meter-label">Blind Streak</span>
+                <span id="hudBlindSec" class="meter-val-gold">0.0s</span>
+              </div>
+              <div class="meter-track">
+                <div id="hudBlindBar" class="meter-fill-gold"></div>
+              </div>
+            </div>
+
+            <div class="meter-box" style="max-width: 155px;">
+              <div class="meter-header">
+                <span class="meter-label">Abyss Alert</span>
+                <span id="hudThreatLabel" class="meter-val-threat">CALM</span>
+              </div>
+              <div class="meter-track" style="border-color: rgba(255, 66, 94, 0.18);">
+                <div id="hudThreatBar" class="meter-fill-red"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Screen -->
+      <section id="titleScreen" class="overlay-panel">
+        <div class="logo-wrap">
+          <div class="sonar-logo-ring"></div>
+          <div class="sonar-logo-ring-2"></div>
+          <div class="logo-core">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2ef2d6" stroke-width="1.8">
+              <ellipse cx="12" cy="12" rx="5" ry="8" fill="rgba(46,242,214,0.14)"></ellipse>
+              <circle cx="12" cy="14" r="2" fill="#f6b73c" stroke="none"></circle>
+              <line x1="9" y1="5" x2="15" y2="5" stroke-linecap="round"></line>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="title-heading">BLIND DIVE</h1>
+        <p class="title-sub">
+          Steer through the pitch-black trench. Every sonar ping reveals the abyss—and wakes what sleeps inside it.
+        </p>
+
+        <div class="mode-grid">
+          <button id="modeDaily" type="button" class="no-steer mode-tab active">
+            <div class="mode-title">Daily Trench</div>
+            <div id="dailyDateLabel" class="mode-sub">Today</div>
+          </button>
+          <button id="modeEndless" type="button" class="no-steer mode-tab">
+            <div class="mode-title">Endless Dive</div>
+            <div class="mode-sub">Fresh trench</div>
+          </button>
+        </div>
+
+        <div class="rules-box">
+          <div class="rule-row">
+            <span class="rule-num">01</span>
+            <span><span class="text-bright">Hold &amp; drag</span> to steer in the dark.</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-num">02</span>
+            <span><span class="text-bright">Release</span> (or Space) to ping—walls &amp; gold glow, predators wake.</span>
+          </div>
+          <div class="rule-row">
+            <span class="rule-num gold">03</span>
+            <span>Stay dark to climb up to <span class="text-gold">×8 Blind Multiplier</span>.</span>
+          </div>
+        </div>
+
+        <button id="btnStart" type="button" class="no-steer btn-sonar">
+          Submerge
+        </button>
+
+        <div class="records-row">
+          <span>Best: <strong id="recBestScore">0</strong></span>
+          <span style="opacity:0.35">|</span>
+          <span>Deepest: <strong id="recBestDepth" class="depth-rec">0m</strong></span>
+        </div>
+      </section>
+
+      <!-- Game Over / Dive Log -->
+      <section id="gameOverScreen" class="overlay-panel over-layer hidden-panel">
+        <div class="over-card">
+          <div class="over-top-row">
+            <span id="overModeTag" class="over-mode">DAILY TRENCH</span>
+            <span id="overRecordBadge" class="over-badge is-hidden">New Best</span>
+          </div>
+
+          <h2 id="overHeadline" class="over-headline">HULL BREACHED</h2>
+          <p id="overCause" class="over-cause">Crushed against canyon wall</p>
+
+          <div class="over-score-box">
+            <span class="over-score-lbl">Final Score</span>
+            <span id="overScore" class="over-score-num">0</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-cell">
+              <div class="stat-lbl">Depth</div>
+              <div id="overDepth" class="stat-val cyan">0m</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-lbl">Blind Max</div>
+              <div id="overBlind" class="stat-val gold">0.0s</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-lbl">Pings</div>
+              <div id="overPings" class="stat-val">0</div>
+            </div>
+          </div>
+
+          <div class="trace-box">
+            <div class="trace-head">
+              <span>DIVE TRACE</span>
+              <span id="overRelics" class="text-gold">0 relics</span>
+            </div>
+            <div id="overTrace" class="trace-strip">🌑🟡📡💀</div>
+          </div>
+
+          <div class="over-actions">
+            <button id="btnRetry" type="button" class="no-steer btn-sonar" style="padding:12px 16px;font-size:13px;">
+              Dive Again
+            </button>
+            <div class="over-actions-row">
+              <button id="btnShare" type="button" class="no-steer btn-ghost">Copy Log</button>
+              <button id="btnBackTitle" type="button" class="no-steer btn-ghost">Mode / Menu</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="desktop-footer">
+      <span>Drag or WASD to steer</span>
+      <span style="opacity:0.4">•</span>
+      <span>Release or Space to sonar ping</span>
+      <span style="opacity:0.4">•</span>
+      <span>M to mute</span>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const LOGICAL_W = 420;
+      const LOGICAL_H = 760;
+      const SEG_H = 32;
+
+      const ZONES = [
+        { minDepth: 0,    name: 'TWILIGHT SHELF', sonarHue: 171, bgTop: '#030d18', bgBot: '#02070e', speed: 132 },
+        { minDepth: 400,  name: 'MIDNIGHT CHASM', sonarHue: 184, bgTop: '#020a14', bgBot: '#01050b', speed: 158 },
+        { minDepth: 950,  name: 'HADAL RIFT',     sonarHue: 162, bgTop: '#02070e', bgBot: '#010307', speed: 184 },
+        { minDepth: 1600, name: 'ABYSSAL VOID',   sonarHue: 192, bgTop: '#010409', bgBot: '#000104', speed: 208 },
+      ];
+
+      const MULT_STEPS = [
+        { t: 0.0,  mult: 1 },
+        { t: 2.0,  mult: 2 },
+        { t: 4.5,  mult: 3 },
+        { t: 7.5,  mult: 4 },
+        { t: 11.0, mult: 5 },
+        { t: 15.0, mult: 6 },
+        { t: 20.0, mult: 8 },
+      ];
+
+      function hashString(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getTodayKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      const storage = {
+        get(key, fallback) {
+          try {
+            const v = localStorage.getItem('blind_dive_' + key);
+            return v === null ? fallback : JSON.parse(v);
+          } catch {
+            return fallback;
+          }
+        },
+        set(key, val) {
+          try {
+            localStorage.setItem('blind_dive_' + key, JSON.stringify(val));
+          } catch {}
+        },
+      };
+
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = storage.get('muted', false);
+          this.ambGain = null;
+          this.ambOsc1 = null;
+          this.started = false;
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              this.ctx = new AC();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            if (!this.started && this.ctx) {
+              this.startAmbience();
+            }
+            return this.ctx;
+          } catch {
+            return null;
+          }
+        }
+
+        startAmbience() {
+          try {
+            const ctx = this.ctx;
+            if (!ctx) return;
+            this.started = true;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 110;
+
+            const gain = ctx.createGain();
+            gain.gain.value = 0.0001;
+
+            const osc1 = ctx.createOscillator();
+            osc1.type = 'sine';
+            osc1.frequency.value = 46;
+
+            const osc2 = ctx.createOscillator();
+            osc2.type = 'triangle';
+            osc2.frequency.value = 69.3;
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc1.start();
+            osc2.start();
+
+            this.ambGain = gain;
+            this.ambOsc1 = osc1;
+          } catch {}
+        }
+
+        setAmbience(active, depthFactor = 0) {
+          try {
+            if (!this.ctx || !this.ambGain) return;
+            const now = this.ctx.currentTime;
+            const target = active && !this.muted ? 0.055 + depthFactor * 0.035 : 0.0001;
+            this.ambGain.gain.setTargetAtTime(target, now, 0.35);
+            if (this.ambOsc1) {
+              this.ambOsc1.frequency.setTargetAtTime(48 - depthFactor * 12, now, 0.5);
+            }
+          } catch {}
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          storage.set('muted', this.muted);
+          try {
+            if (this.muted && this.ambGain && this.ctx) {
+              this.ambGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+            } else if (!this.muted && state.mode === 'PLAYING') {
+              this.ensure();
+              this.setAmbience(true, Math.min(1, state.depth / 1800));
+            }
+          } catch {}
+          return this.muted;
+        }
+
+        playPing(agitation = 0) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const echoes = [
+              { delay: 0.0,  gain: 0.16,  freq: 1240 - agitation * 110, dur: 1.05 },
+              { delay: 0.24, gain: 0.055, freq: 1215 - agitation * 110, dur: 0.75 },
+              { delay: 0.52, gain: 0.022, freq: 1185 - agitation * 110, dur: 0.55 },
+            ];
+            for (const e of echoes) {
+              const t = now + e.delay;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(e.freq, t);
+              osc.frequency.exponentialRampToValueAtTime(e.freq * 0.96, t + e.dur);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.linearRampToValueAtTime(e.gain, t + 0.012);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + e.dur);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + e.dur + 0.05);
+            }
+            const sub = ctx.createOscillator();
+            const sg = ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(140, now);
+            sub.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+            sg.gain.setValueAtTime(0.11, now);
+            sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+            sub.connect(sg);
+            sg.connect(ctx.destination);
+            sub.start(now);
+            sub.stop(now + 0.26);
+          } catch {}
+        }
+
+        playRelic(mult = 1, rare = false) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+            const idx = Math.min(scale.length - 1, Math.max(0, mult - 1));
+            const base = scale[idx];
+            const notes = rare ? [base, base * 1.25, base * 1.5] : [base, base * 1.5];
+            notes.forEach((f, i) => {
+              const t = now + i * 0.045;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, t);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.linearRampToValueAtTime(rare ? 0.12 : 0.095, t + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.36);
+            });
+          } catch {}
+        }
+
+        playGraze() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(740, now);
+            osc.frequency.exponentialRampToValueAtTime(1120, now + 0.14);
+            g.gain.setValueAtTime(0.06, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } catch {}
+        }
+
+        playPredatorWake(heavy = false) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const filter = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(heavy ? 68 : 112, now);
+            osc.frequency.exponentialRampToValueAtTime(heavy ? 36 : 54, now + (heavy ? 0.85 : 0.42));
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(heavy ? 240 : 380, now);
+            filter.frequency.exponentialRampToValueAtTime(80, now + (heavy ? 0.85 : 0.42));
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(heavy ? 0.18 : 0.1, now + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + (heavy ? 0.9 : 0.46));
+            osc.connect(filter);
+            filter.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + (heavy ? 0.95 : 0.5));
+          } catch {}
+        }
+
+        playDeath() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const bufLen = Math.floor(ctx.sampleRate * 0.55);
+            const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.16));
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(420, now);
+            filter.frequency.exponentialRampToValueAtTime(65, now + 0.5);
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.28, now);
+            ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+            src.connect(filter);
+            filter.connect(ng);
+            ng.connect(ctx.destination);
+            src.start(now);
+
+            const drop = ctx.createOscillator();
+            const dg = ctx.createGain();
+            drop.type = 'sine';
+            drop.frequency.setValueAtTime(110, now);
+            drop.frequency.exponentialRampToValueAtTime(28, now + 0.65);
+            dg.gain.setValueAtTime(0.24, now);
+            dg.gain.exponentialRampToValueAtTime(0.0001, now + 0.68);
+            drop.connect(dg);
+            dg.connect(ctx.destination);
+            drop.start(now);
+            drop.stop(now + 0.7);
+          } catch {}
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const diveFrame = document.getElementById('diveFrame');
+
+      const hudLayer = document.getElementById('hudLayer');
+      const hudScore = document.getElementById('hudScore');
+      const hudMult = document.getElementById('hudMult');
+      const hudDepth = document.getElementById('hudDepth');
+      const hudZone = document.getElementById('hudZone');
+      const hudHint = document.getElementById('hudHint');
+      const hudBlindSec = document.getElementById('hudBlindSec');
+      const hudBlindBar = document.getElementById('hudBlindBar');
+      const hudThreatLabel = document.getElementById('hudThreatLabel');
+      const hudThreatBar = document.getElementById('hudThreatBar');
+
+      const titleScreen = document.getElementById('titleScreen');
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const modeDailyBtn = document.getElementById('modeDaily');
+      const modeEndlessBtn = document.getElementById('modeEndless');
+      const dailyDateLabel = document.getElementById('dailyDateLabel');
+      const recBestScore = document.getElementById('recBestScore');
+      const recBestDepth = document.getElementById('recBestDepth');
+
+      const overModeTag = document.getElementById('overModeTag');
+      const overRecordBadge = document.getElementById('overRecordBadge');
+      const overHeadline = document.getElementById('overHeadline');
+      const overCause = document.getElementById('overCause');
+      const overScore = document.getElementById('overScore');
+      const overDepth = document.getElementById('overDepth');
+      const overBlind = document.getElementById('overBlind');
+      const overPings = document.getElementById('overPings');
+      const overRelics = document.getElementById('overRelics');
+      const overTrace = document.getElementById('overTrace');
+
+      const btnStart = document.getElementById('btnStart');
+      const btnRetry = document.getElementById('btnRetry');
+      const btnShare = document.getElementById('btnShare');
+      const btnBackTitle = document.getElementById('btnBackTitle');
+      const btnMute = document.getElementById('btnMute');
+      const btnPauseMenu = document.getElementById('btnPauseMenu');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+
+      const state = {
+        mode: 'TITLE',
+        runType: 'DAILY',
+        todayKey: getTodayKey(),
+        rng: Math.random,
+
+        cameraY: 0,
+        depth: 0,
+        score: 0,
+        speed: ZONES[0].speed,
+        zoneIdx: 0,
+        elapsed: 0,
+        titleTime: 0,
+        deathTimer: 0,
+        hitstop: 0,
+        shake: 0,
+
+        sub: {
+          x: LOGICAL_W / 2,
+          y: 220,
+          worldY: 220,
+          targetX: LOGICAL_W / 2,
+          targetY: 220,
+          vx: 0,
+          vy: 0,
+          tilt: 0,
+          r: 10,
+          pingCooldown: 0,
+          grazeCooldown: 0,
+          wallWarn: 0,
+          predWarn: 0,
+        },
+
+        blindTime: 0,
+        blindProgress: 0,
+        blindMult: 1,
+        bestBlindTime: 0,
+        bestBlindMult: 1,
+        pingsUsed: 0,
+        relicsCollected: 0,
+        agitation: 0,
+        hasManualPinged: false,
+        causeOfDeath: '',
+        deathTitle: 'HULL BREACHED',
+        traceEvents: [],
+
+        segments: [],
+        nextSegIdx: 0,
+        genCenterX: LOGICAL_W / 2,
+        genDrift: 0,
+        islands: [],
+        relics: [],
+        predators: [],
+        leviathan: null,
+        pings: [],
+        particles: [],
+        floatTexts: [],
+        snow: [],
+      };
+
+      const input = {
+        pointerActive: false,
+        pointerId: null,
+        lastX: 0,
+        lastY: 0,
+        keys: { left: false, right: false, up: false, down: false },
+      };
+
+      let viewW = LOGICAL_W;
+      let viewH = 640;
+      let renderScale = 1;
+
+      function fitFrameHeight() {
+        const winH = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || 0;
+        const isMobile = (window.innerWidth || 600) <= 540;
+        if (winH >= 420) {
+          const targetH = isMobile ? winH : Math.min(820, winH - 54);
+          diveFrame.style.height = `${Math.max(460, Math.floor(targetH))}px`;
+        } else {
+          diveFrame.style.height = '640px';
+        }
+      }
+
+      function resizeCanvas() {
+        fitFrameHeight();
+        const rect = diveFrame.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width || LOGICAL_W));
+        const h = Math.max(460, Math.floor(rect.height || 640));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        viewW = w;
+        viewH = h;
+        renderScale = Math.max(0.5, viewW / LOGICAL_W);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resizeCanvas);
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => resizeCanvas()).observe(diveFrame);
+      }
+      window.addEventListener('themechange', () => render());
+
+      function initSnow() {
+        state.snow = [];
+        for (let i = 0; i < 48; i++) {
+          state.snow.push({
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * LOGICAL_H,
+            size: 0.7 + Math.random() * 1.4,
+            speed: 0.35 + Math.random() * 0.75,
+            alpha: 0.08 + Math.random() * 0.16,
+          });
+        }
+      }
+
+      function generateUntil(targetWorldY) {
+        const rng = state.rng;
+        while (state.nextSegIdx * SEG_H < targetWorldY) {
+          const idx = state.nextSegIdx++;
+          const worldY = idx * SEG_H;
+          const depthM = Math.max(0, Math.floor((worldY - 220) / 5.5));
+          const diff = Math.min(1, depthM / 1900);
+
+          const baseHalf = idx < 10
+            ? 158
+            : Math.max(84, 152 - diff * 54 + Math.sin(idx * 0.17) * 18);
+
+          const margin = baseHalf + 18;
+          if (idx < 8) {
+            state.genCenterX = LOGICAL_W / 2;
+            state.genDrift = 0;
+          } else {
+            state.genDrift += (rng() - 0.5) * (14 + diff * 18);
+            state.genDrift *= 0.84;
+            const maxStep = 22 + diff * 16;
+            state.genDrift = Math.max(-maxStep, Math.min(maxStep, state.genDrift));
+            state.genCenterX += state.genDrift;
+
+            if (state.genCenterX < margin) {
+              state.genCenterX = margin;
+              state.genDrift = Math.abs(state.genDrift) * 0.5;
+            } else if (state.genCenterX > LOGICAL_W - margin) {
+              state.genCenterX = LOGICAL_W - margin;
+              state.genDrift = -Math.abs(state.genDrift) * 0.5;
+            }
+          }
+
+          const jagL = (rng() - 0.5) * 16;
+          const jagR = (rng() - 0.5) * 16;
+          const leftX = Math.max(10, state.genCenterX - baseHalf + jagL);
+          const rightX = Math.min(LOGICAL_W - 10, state.genCenterX + baseHalf + jagR);
+
+          let hasIsland = false;
+          if (idx > 24 && idx % 19 === 0 && rng() < 0.52 + diff * 0.25) {
+            const corridorW = rightX - leftX;
+            if (corridorW >= 225) {
+              hasIsland = true;
+              const islandR = 24 + rng() * 14;
+              const ix = (leftX + rightX) / 2 + (rng() - 0.5) * 28;
+              const pts = [];
+              const verts = 8;
+              for (let k = 0; k < verts; k++) {
+                const ang = (k / verts) * Math.PI * 2;
+                const rad = islandR * (0.78 + rng() * 0.34);
+                pts.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad });
+              }
+              state.islands.push({ x: ix, y: worldY, r: islandR, pts, lit: 0 });
+
+              const side = rng() < 0.5 ? -1 : 1;
+              const rx = ix + side * (islandR + 28);
+              if (rx > leftX + 24 && rx < rightX - 24) {
+                state.relics.push({
+                  x: rx,
+                  y: worldY,
+                  rare: true,
+                  lit: 0,
+                  collected: false,
+                  phase: rng() * Math.PI * 2,
+                });
+              }
+            }
+          }
+
+          const ventSide = depthM > 550 && rng() < 0.045 ? (rng() < 0.5 ? -1 : 1) : 0;
+
+          state.segments.push({
+            idx,
+            y: worldY,
+            leftX,
+            rightX,
+            litL: 0,
+            litR: 0,
+            ventSide,
+          });
+
+          if (idx === 12 || idx === 14 || idx === 16) {
+            state.relics.push({
+              x: (leftX + rightX) / 2 + (idx - 14) * 18,
+              y: worldY,
+              rare: false,
+              lit: 0,
+              collected: false,
+              phase: idx * 0.8,
+            });
+          } else if (idx > 18 && !hasIsland && rng() < 0.24) {
+            const risky = rng() < 0.28;
+            if (risky) {
+              const nearLeft = rng() < 0.5;
+              const rx = nearLeft ? leftX + 28 + rng() * 14 : rightX - 28 - rng() * 14;
+              state.relics.push({
+                x: rx,
+                y: worldY,
+                rare: true,
+                lit: 0,
+                collected: false,
+                phase: rng() * Math.PI * 2,
+              });
+            } else {
+              const rx = leftX + 34 + rng() * Math.max(20, (rightX - leftX) - 68);
+              state.relics.push({
+                x: rx,
+                y: worldY,
+                rare: false,
+                lit: 0,
+                collected: false,
+                phase: rng() * Math.PI * 2,
+              });
+            }
+          }
+
+          if (depthM >= 180 && idx % 6 === 0) {
+            const spawnChance = 0.20 + diff * 0.32;
+            if (rng() < spawnChance) {
+              const isStalker = depthM >= 520 && rng() < 0.42;
+              const pad = 34;
+              const px = leftX + pad + rng() * Math.max(20, (rightX - leftX) - pad * 2);
+              state.predators.push({
+                type: isStalker ? 'stalker' : 'lurker',
+                x: px,
+                y: worldY,
+                homeX: px,
+                vx: 0,
+                vy: 0,
+                r: isStalker ? 13 : 15,
+                lit: 0,
+                alert: 0,
+                targetX: px,
+                targetY: worldY,
+                angle: Math.PI / 2,
+                tailPhase: rng() * Math.PI * 2,
+                wakeTimer: 0,
+                grazed: false,
+              });
+            }
+          }
+        }
+      }
+
+      function getTrenchBoundsAt(worldY) {
+        if (state.segments.length < 2) return { leftX: 20, rightX: LOGICAL_W - 20 };
+        const firstIdx = state.segments[0].idx;
+        const floatIdx = worldY / SEG_H - firstIdx;
+        const i = Math.floor(floatIdx);
+        if (i < 0) return { leftX: state.segments[0].leftX, rightX: state.segments[0].rightX };
+        if (i >= state.segments.length - 1) {
+          const last = state.segments[state.segments.length - 1];
+          return { leftX: last.leftX, rightX: last.rightX };
+        }
+        const t = floatIdx - i;
+        const s0 = state.segments[i];
+        const s1 = state.segments[i + 1];
+        return {
+          leftX: s0.leftX + (s1.leftX - s0.leftX) * t,
+          rightX: s0.rightX + (s1.rightX - s0.rightX) * t,
+        };
+      }
+
+      function triggerPing(isAutoOpening = false) {
+        if (state.mode !== 'PLAYING') return;
+        if (!isAutoOpening && state.sub.pingCooldown > 0) return;
+
+        const sx = state.sub.x;
+        const sy = state.sub.worldY;
+        const zone = ZONES[state.zoneIdx];
+
+        state.pings.push({
+          x: sx,
+          y: sy,
+          radius: 10,
+          prevRadius: 0,
+          maxRadius: isAutoOpening ? 560 : 510,
+          speed: 580,
+          alpha: 1,
+          hue: zone.sonarHue,
+          isAuto: isAutoOpening,
+        });
+
+        sound.playPing(state.agitation / 100);
+
+        if (!isAutoOpening) {
+          state.sub.pingCooldown = 0.62;
+          state.pingsUsed += 1;
+
+          if (state.blindMult >= 4) pushTrace('🔥');
+          pushTrace('📡');
+
+          if (state.blindTime >= 3.5) {
+            spawnFloatText(sx, sy - 22, `PINGED (${state.blindTime.toFixed(1)}s DARK)`, '#7edbd0');
+          }
+          state.blindTime = 0;
+          state.blindProgress = 0;
+          state.blindMult = 1;
+
+          const agiGain = state.depth > 1100 ? 28 : state.depth > 500 ? 22 : 16;
+          state.agitation = Math.min(100, state.agitation + agiGain);
+
+          if (!state.hasManualPinged) {
+            state.hasManualPinged = true;
+            hudHint.style.opacity = '0';
+          }
+
+          if (state.agitation >= 100 && state.depth >= 900 && !state.leviathan) {
+            spawnLeviathan();
+          }
+        }
+      }
+
+      function spawnLeviathan() {
+        const fromLeft = state.rng() < 0.5;
+        const targetY = state.sub.worldY + 230;
+        state.leviathan = {
+          phase: 'WARN',
+          timer: 1.35,
+          fromLeft,
+          x: fromLeft ? -110 : LOGICAL_W + 110,
+          y: targetY,
+          vx: fromLeft ? 390 : -390,
+          vy: -35,
+          r: 26,
+          evadedAwarded: false,
+        };
+        state.agitation = 45;
+        state.shake = Math.max(state.shake, 7);
+        sound.playPredatorWake(true);
+        spawnFloatText(LOGICAL_W / 2, state.sub.worldY - 60, 'SOMETHING HUGE STIRS...', '#ff425e');
+      }
+
+      function pushTrace(symbol) {
+        if (state.traceEvents.length < 18) state.traceEvents.push(symbol);
+      }
+
+      function spawnBurst(x, y, color, count = 12, speed = 130) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = speed * (0.35 + Math.random() * 0.85);
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7,
+            size: 1.5 + Math.random() * 2.5,
+            color,
+          });
+        }
+      }
+
+      function spawnFloatText(x, y, text, color = '#f6b73c') {
+        state.floatTexts.push({
+          x: Math.max(55, Math.min(LOGICAL_W - 55, x)),
+          y,
+          text,
+          color,
+          life: 0.95,
+          maxLife: 0.95,
+        });
+      }
+
+      function updateRecordsUI() {
+        dailyDateLabel.textContent = state.todayKey;
+        const keyBest = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
+        const keyDepth = state.runType === 'DAILY' ? `daily_depth_${state.todayKey}` : 'endless_depth';
+        recBestScore.textContent = storage.get(keyBest, 0).toLocaleString();
+        recBestDepth.textContent = `${storage.get(keyDepth, 0)}m`;
+      }
+
+      function startRun() {
+        sound.ensure();
+        resizeCanvas();
+
+        const seed = state.runType === 'DAILY'
+          ? hashString('BLIND_DIVE_' + state.todayKey)
+          : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+
+        state.rng = mulberry32(seed);
+        state.mode = 'PLAYING';
+        state.cameraY = 0;
+        state.depth = 0;
+        state.score = 0;
+        state.speed = ZONES[0].speed;
+        state.zoneIdx = 0;
+        state.elapsed = 0;
+        state.deathTimer = 0;
+        state.hitstop = 0;
+        state.shake = 0;
+
+        const logicalH = viewH / renderScale;
+        const startY = Math.min(220, logicalH * 0.32);
+
+        state.sub = {
+          x: LOGICAL_W / 2,
+          y: startY,
+          worldY: startY,
+          targetX: LOGICAL_W / 2,
+          targetY: startY,
+          vx: 0,
+          vy: 0,
+          tilt: 0,
+          r: 10,
+          pingCooldown: 0.25,
+          grazeCooldown: 0,
+          wallWarn: 0,
+          predWarn: 0,
+        };
+
+        state.blindTime = 0;
+        state.blindProgress = 0;
+        state.blindMult = 1;
+        state.bestBlindTime = 0;
+        state.bestBlindMult = 1;
+        state.pingsUsed = 0;
+        state.relicsCollected = 0;
+        state.agitation = 0;
+        state.hasManualPinged = false;
+        state.causeOfDeath = '';
+        state.deathTitle = 'HULL BREACHED';
+        state.traceEvents = ['🌑'];
+
+        state.segments = [];
+        state.nextSegIdx = 0;
+        state.genCenterX = LOGICAL_W / 2;
+        state.genDrift = 0;
+        state.islands = [];
+        state.relics = [];
+        state.predators = [];
+        state.leviathan = null;
+        state.pings = [];
+        state.particles = [];
+        state.floatTexts = [];
+
+        input.pointerActive = false;
+        input.pointerId = null;
+
+        generateUntil(logicalH + 560);
+
+        titleScreen.classList.add('hidden-panel');
+        gameOverScreen.classList.add('hidden-panel');
+        hudLayer.classList.remove('hud-hidden');
+        hudHint.style.opacity = '1';
+
+        sound.setAmbience(true, 0);
+        triggerPing(true);
+      }
+
+      function triggerDeath(headline, cause) {
+        if (state.mode !== 'PLAYING') return;
+        state.mode = 'DYING';
+        state.deathTimer = 0.95;
+        state.hitstop = 0.085;
+        state.shake = 14;
+        state.deathTitle = headline;
+        state.causeOfDeath = cause;
+        pushTrace('💀');
+
+        sound.playDeath();
+        sound.setAmbience(false, 0);
+
+        spawnBurst(state.sub.x, state.sub.worldY, '#ff425e', 28, 220);
+        spawnBurst(state.sub.x, state.sub.worldY, '#f6b73c', 14, 150);
+
+        state.pings.push({
+          x: state.sub.x,
+          y: state.sub.worldY,
+          radius: 12,
+          prevRadius: 0,
+          maxRadius: 560,
+          speed: 780,
+          alpha: 1,
+          hue: 350,
+          isAuto: true,
+        });
+      }
+
+      function showGameOver() {
+        state.mode = 'GAMEOVER';
+        hudLayer.classList.add('hud-hidden');
+
+        const finalScore = Math.floor(state.score);
+        const finalDepth = Math.floor(state.depth);
+        const keyScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
+        const keyDepth = state.runType === 'DAILY' ? `daily_depth_${state.todayKey}` : 'endless_depth';
+
+        const prevBest = storage.get(keyScore, 0);
+        const isRecord = finalScore > prevBest && finalScore > 0;
+        if (finalScore > prevBest) storage.set(keyScore, finalScore);
+        if (finalDepth > storage.get(keyDepth, 0)) storage.set(keyDepth, finalDepth);
+
+        overModeTag.textContent = state.runType === 'DAILY'
+          ? `DAILY TRENCH • ${state.todayKey}`
+          : 'ENDLESS DIVE';
+        overRecordBadge.classList.toggle('is-hidden', !isRecord);
+        overHeadline.textContent = state.deathTitle;
+        overCause.textContent = state.causeOfDeath;
+        overScore.textContent = finalScore.toLocaleString();
+        overDepth.textContent = `${finalDepth.toLocaleString()}m`;
+        overBlind.textContent = `${state.bestBlindTime.toFixed(1)}s (×${state.bestBlindMult})`;
+        overPings.textContent = String(state.pingsUsed);
+        overRelics.textContent = `${state.relicsCollected} relic${state.relicsCollected === 1 ? '' : 's'}`;
+        overTrace.textContent = state.traceEvents.join('');
+
+        btnShare.textContent = 'Copy Log';
+        gameOverScreen.classList.remove('hidden-panel');
+        updateRecordsUI();
+      }
+
+      function buildShareText() {
+        const header = state.runType === 'DAILY'
+          ? `🌊 BLIND DIVE — Daily ${state.todayKey}`
+          : `🌊 BLIND DIVE — Endless`;
+        return [
+          header,
+          `SCORE: ${Math.floor(state.score).toLocaleString()} | DEPTH: ${Math.floor(state.depth).toLocaleString()}m`,
+          `BLIND MAX: ${state.bestBlindTime.toFixed(1)}s (×${state.bestBlindMult}) | PINGS: ${state.pingsUsed}`,
+          state.traceEvents.join(''),
+          `"${state.causeOfDeath}"`,
+        ].join('\n');
+      }
+
+      function update(dt) {
+        const logicalScreenH = viewH / renderScale;
+        state.titleTime += dt;
+
+        for (const p of state.snow) {
+          p.y -= (state.mode === 'PLAYING' ? state.speed * 0.45 : 26) * p.speed * dt;
+          if (p.y < -10) {
+            p.y = logicalScreenH + 10;
+            p.x = Math.random() * LOGICAL_W;
+          }
+        }
+
+        if (state.mode === 'TITLE' || state.mode === 'GAMEOVER') return;
+
+        if (state.hitstop > 0) {
+          state.hitstop -= dt;
+          return;
+        }
+
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - 34 * dt);
+
+        updatePings(dt);
+        updateParticles(dt);
+
+        if (state.mode === 'DYING') {
+          state.deathTimer -= dt;
+          if (state.deathTimer <= 0) showGameOver();
+          return;
+        }
+
+        state.elapsed += dt;
+        const sub = state.sub;
+
+        let newZoneIdx = 0;
+        for (let i = ZONES.length - 1; i >= 0; i--) {
+          if (state.depth >= ZONES[i].minDepth) {
+            newZoneIdx = i;
+            break;
+          }
+        }
+        if (newZoneIdx !== state.zoneIdx) {
+          state.zoneIdx = newZoneIdx;
+          spawnFloatText(LOGICAL_W / 2, sub.worldY - 68, ZONES[newZoneIdx].name, '#2ef2d6');
+        }
+
+        const baseSpeed = ZONES[state.zoneIdx].speed + Math.min(55, state.depth * 0.022);
+        const blindBoost = 1 + Math.min(0.22, state.blindTime * 0.012);
+        state.speed = baseSpeed * blindBoost;
+
+        const prevDepth = state.depth;
+        state.cameraY += state.speed * dt;
+        state.depth = Math.max(0, (state.cameraY + sub.y - 220) / 5.5);
+        const depthDelta = Math.max(0, state.depth - prevDepth);
+
+        state.score += depthDelta * 1.4 * state.blindMult;
+        sound.setAmbience(true, Math.min(1, state.depth / 1800));
+
+        const keySpeed = 350;
+        if (input.keys.left)  sub.targetX -= keySpeed * dt;
+        if (input.keys.right) sub.targetX += keySpeed * dt;
+        if (input.keys.up)    sub.targetY -= keySpeed * dt * 0.85;
+        if (input.keys.down)  sub.targetY += keySpeed * dt * 0.85;
+
+        const minY = Math.max(88, logicalScreenH * 0.16);
+        const maxY = Math.min(logicalScreenH - 88, logicalScreenH * 0.78);
+        sub.targetX = Math.max(16, Math.min(LOGICAL_W - 16, sub.targetX));
+        sub.targetY = Math.max(minY, Math.min(maxY, sub.targetY));
+
+        const prevX = sub.x;
+        const prevY = sub.y;
+        const smooth = 1 - Math.exp(-19 * dt);
+        sub.x += (sub.targetX - sub.x) * smooth;
+        sub.y += (sub.targetY - sub.y) * smooth;
+        sub.vx = (sub.x - prevX) / Math.max(dt, 0.001);
+        sub.vy = (sub.y - prevY) / Math.max(dt, 0.001);
+        sub.worldY = state.cameraY + sub.y;
+        sub.tilt = Math.max(-0.42, Math.min(0.42, sub.vx * 0.0011));
+
+        if (Math.random() < 0.55) {
+          state.particles.push({
+            x: sub.x - sub.tilt * 10 + (Math.random() - 0.5) * 5,
+            y: sub.worldY - 12,
+            vx: (Math.random() - 0.5) * 14,
+            vy: -30 - Math.random() * 25,
+            life: 0.45,
+            maxLife: 0.45,
+            size: 1.2 + Math.random() * 1.6,
+            color: 'rgba(130, 235, 228, 0.55)',
+          });
+        }
+
+        if (sub.pingCooldown > 0) sub.pingCooldown = Math.max(0, sub.pingCooldown - dt);
+        if (sub.grazeCooldown > 0) sub.grazeCooldown = Math.max(0, sub.grazeCooldown - dt);
+        state.agitation = Math.max(0, state.agitation - 4.8 * dt);
+
+        if (state.elapsed > 0.6) {
+          state.blindTime += dt;
+          state.blindProgress += dt;
+
+          let newMult = 1;
+          for (const step of MULT_STEPS) {
+            if (state.blindProgress >= step.t) newMult = step.mult;
+          }
+          if (newMult > state.blindMult) {
+            state.blindMult = newMult;
+            hudMult.classList.remove('mult-pop');
+            void hudMult.offsetWidth;
+            hudMult.classList.add('mult-pop');
+            if (newMult >= 3) {
+              spawnFloatText(sub.x, sub.worldY - 24, `BLIND ×${newMult}!`, '#f6b73c');
+            }
+          }
+          if (state.blindTime > state.bestBlindTime) {
+            state.bestBlindTime = state.blindTime;
+            state.bestBlindMult = Math.max(state.bestBlindMult, state.blindMult);
+          }
+        }
+
+        generateUntil(state.cameraY + logicalScreenH + 560);
+        pruneBehind(state.cameraY - 260);
+
+        for (const seg of state.segments) {
+          if (seg.litL > 0) seg.litL = Math.max(0, seg.litL - dt * 0.37);
+          if (seg.litR > 0) seg.litR = Math.max(0, seg.litR - dt * 0.37);
+        }
+        for (const isl of state.islands) {
+          if (isl.lit > 0) isl.lit = Math.max(0, isl.lit - dt * 0.37);
+        }
+
+        const bMid = getTrenchBoundsAt(sub.worldY);
+        const bTop = getTrenchBoundsAt(sub.worldY - 6);
+        const bBot = getTrenchBoundsAt(sub.worldY + 6);
+        const leftWall = Math.max(bMid.leftX, bTop.leftX, bBot.leftX);
+        const rightWall = Math.min(bMid.rightX, bTop.rightX, bBot.rightX);
+        const distLeft = sub.x - leftWall;
+        const distRight = rightWall - sub.x;
+        const minWallDist = Math.min(distLeft, distRight);
+
+        sub.wallWarn = minWallDist < 42 ? 1 - Math.max(0, (minWallDist - sub.r) / 32) : 0;
+
+        if (minWallDist <= sub.r) {
+          triggerDeath('HULL CRUSHED', `Struck the ${ZONES[state.zoneIdx].name.toLowerCase()} wall at ${Math.floor(state.depth)}m`);
+          return;
+        } else if (minWallDist < 23 && state.blindTime >= 1.5 && sub.grazeCooldown <= 0) {
+          awardGraze(sub.x + (distLeft < distRight ? -10 : 10), sub.worldY, 'WALL GRAZE');
+        }
+
+        for (const isl of state.islands) {
+          const dx = sub.x - isl.x;
+          const dy = sub.worldY - isl.y;
+          const d = Math.hypot(dx, dy);
+          const hitR = isl.r - 4 + sub.r;
+          if (d < hitR) {
+            triggerDeath('HULL CRUSHED', `Collided with an abyssal spire at ${Math.floor(state.depth)}m`);
+            return;
+          } else if (d < hitR + 15 && state.blindTime >= 1.5 && sub.grazeCooldown <= 0) {
+            awardGraze(sub.x, sub.worldY, 'SPIRE GRAZE');
+          }
+        }
+
+        for (const rel of state.relics) {
+          if (rel.collected) continue;
+          if (rel.lit > 0) rel.lit = Math.max(0, rel.lit - dt * 0.30);
+          rel.phase += dt * 3.2;
+
+          const dx = sub.x - rel.x;
+          const dy = sub.worldY - rel.y;
+          const d = Math.hypot(dx, dy);
+
+          if (d < 50 && d > 1) {
+            const pull = (1 - d / 50) * 230 * dt;
+            rel.x += (dx / d) * pull;
+            rel.y += (dy / d) * pull;
+          }
+
+          if (d < 23) {
+            rel.collected = true;
+            state.relicsCollected += 1;
+            const pts = (rel.rare ? 250 : 100) * state.blindMult;
+            state.score += pts;
+            if (state.blindTime > 0.25) {
+              state.blindProgress += rel.rare ? 1.35 : 0.75;
+            }
+            if (rel.rare || state.relicsCollected % 3 === 1) pushTrace('🟡');
+            sound.playRelic(state.blindMult, rel.rare);
+            spawnBurst(rel.x, rel.y, rel.rare ? '#ffe27a' : '#f6b73c', rel.rare ? 16 : 10, 140);
+            spawnFloatText(rel.x, rel.y - 12, `+${pts}`, rel.rare ? '#ffe27a' : '#f6b73c');
+          }
+        }
+
+        let closestPred = 999;
+        for (const p of state.predators) {
+          if (p.lit > 0) p.lit = Math.max(0, p.lit - dt * 0.42);
+          p.tailPhase += dt * (p.alert > 0 ? 11 : 3.2);
+
+          if (p.alert > 0) {
+            p.wakeTimer -= dt;
+            const dx = p.targetX - p.x;
+            const dy = p.targetY - p.y;
+            const distToTarget = Math.hypot(dx, dy);
+
+            if (distToTarget > 12 && p.wakeTimer > 0) {
+              const spd = p.type === 'stalker' ? 245 : 190;
+              let desiredVx = (dx / distToTarget) * spd;
+              let desiredVy = (dy / distToTarget) * spd;
+
+              if (p.type === 'stalker') {
+                const perpX = -dy / distToTarget;
+                const perpY = dx / distToTarget;
+                const weave = Math.sin(p.tailPhase * 0.9) * 85;
+                desiredVx += perpX * weave;
+                desiredVy += perpY * weave;
+              }
+
+              p.vx += (desiredVx - p.vx) * Math.min(1, dt * 6);
+              p.vy += (desiredVy - p.vy) * Math.min(1, dt * 6);
+            } else {
+              p.vx *= Math.pow(0.25, dt);
+              p.vy *= Math.pow(0.25, dt);
+              if (p.wakeTimer <= 0) p.alert = Math.max(0, p.alert - dt * 0.7);
+            }
+
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (Math.hypot(p.vx, p.vy) > 10) p.angle = Math.atan2(p.vy, p.vx);
+
+            const pb = getTrenchBoundsAt(p.y);
+            p.x = Math.max(pb.leftX + p.r, Math.min(pb.rightX - p.r, p.x));
+          } else {
+            p.x = p.homeX + Math.sin(p.tailPhase * 0.4) * 8;
+          }
+
+          const distSub = Math.hypot(sub.x - p.x, sub.worldY - p.y);
+          if (p.alert > 0.2) closestPred = Math.min(closestPred, distSub);
+
+          if (distSub < p.r + sub.r - 3) {
+            const name = p.type === 'stalker' ? 'an Abyssal Stalker' : 'a Trench Lurker';
+            const blindNote = state.blindTime >= 3 ? ` after ${state.blindTime.toFixed(1)}s blind` : '';
+            triggerDeath('SIGNAL LOST', `Ambushed by ${name} at ${Math.floor(state.depth)}m${blindNote}`);
+            return;
+          } else if (distSub < p.r + sub.r + 22 && !p.grazed && p.alert > 0.25 && sub.grazeCooldown <= 0) {
+            p.grazed = true;
+            awardGraze(sub.x, sub.worldY, 'CLOSE CALL');
+          }
+        }
+        sub.predWarn = closestPred < 120 ? 1 - Math.max(0, (closestPred - 20) / 100) : 0;
+
+        if (state.leviathan) {
+          const lev = state.leviathan;
+          if (lev.phase === 'WARN') {
+            lev.timer -= dt;
+            lev.y += (sub.worldY + 135 - lev.y) * Math.min(1, dt * 3.5);
+            if (lev.timer <= 0) {
+              lev.phase = 'CHARGE';
+              state.shake = Math.max(state.shake, 9);
+            }
+          } else if (lev.phase === 'CHARGE') {
+            lev.x += lev.vx * dt;
+            lev.y += lev.vy * dt;
+
+            for (let seg = 0; seg < 4; seg++) {
+              const bx = lev.x - Math.sign(lev.vx) * seg * 38;
+              const by = lev.y + Math.sin(state.elapsed * 9 + seg * 1.1) * 14;
+              const d = Math.hypot(sub.x - bx, sub.worldY - by);
+              if (d < lev.r - seg * 3 + sub.r - 2) {
+                triggerDeath('DEVOURMENT', `Swallowed by the Leviathan at ${Math.floor(state.depth)}m`);
+                return;
+              }
+            }
+
+            if ((lev.fromLeft && lev.x > LOGICAL_W + 260) || (!lev.fromLeft && lev.x < -260)) {
+              if (!lev.evadedAwarded) {
+                lev.evadedAwarded = true;
+                const bonus = 500 * state.blindMult;
+                state.score += bonus;
+                spawnFloatText(sub.x, sub.worldY - 26, `LEVIATHAN EVADED +${bonus}`, '#2ef2d6');
+                sound.playRelic(6, true);
+              }
+              state.leviathan = null;
+            }
+          }
+        }
+
+        updateHUD();
+      }
+
+      function awardGraze(x, y, label) {
+        state.sub.grazeCooldown = 0.7;
+        const pts = 120 * state.blindMult;
+        state.score += pts;
+        sound.playGraze();
+        spawnBurst(x, y, '#2ef2d6', 7, 90);
+        spawnFloatText(x, y - 16, `${label} +${pts}`, '#2ef2d6');
+      }
+
+      function updatePings(dt) {
+        for (let i = state.pings.length - 1; i >= 0; i--) {
+          const ping = state.pings[i];
+          ping.prevRadius = ping.radius;
+          ping.radius += ping.speed * dt;
+          ping.alpha = Math.max(0, 1 - ping.radius / ping.maxRadius);
+
+          const rMin = Math.max(0, ping.prevRadius - 24);
+          const rMax = ping.radius + 12;
+
+          for (const seg of state.segments) {
+            const dy = seg.y - ping.y;
+            if (Math.abs(dy) > rMax + 20) continue;
+            const dL = Math.hypot(seg.leftX - ping.x, dy);
+            if (dL >= rMin && dL <= rMax) seg.litL = Math.max(seg.litL, 0.35 + ping.alpha * 0.75);
+            const dR = Math.hypot(seg.rightX - ping.x, dy);
+            if (dR >= rMin && dR <= rMax) seg.litR = Math.max(seg.litR, 0.35 + ping.alpha * 0.75);
+          }
+
+          for (const isl of state.islands) {
+            const d = Math.hypot(isl.x - ping.x, isl.y - ping.y);
+            if (d >= rMin - isl.r && d <= rMax + isl.r) isl.lit = Math.max(isl.lit, 0.35 + ping.alpha * 0.75);
+          }
+
+          for (const rel of state.relics) {
+            if (rel.collected) continue;
+            const d = Math.hypot(rel.x - ping.x, rel.y - ping.y);
+            if (d >= rMin && d <= rMax) rel.lit = Math.max(rel.lit, 0.45 + ping.alpha * 0.65);
+          }
+
+          for (const p of state.predators) {
+            const d = Math.hypot(p.x - ping.x, p.y - ping.y);
+            if (d >= rMin - p.r && d <= rMax + p.r) {
+              p.lit = Math.max(p.lit, 0.5 + ping.alpha * 0.6);
+              if (!ping.isAuto && d < ping.maxRadius * 0.92) {
+                const wasDormant = p.alert < 0.3;
+                p.alert = 1;
+                p.targetX = ping.x;
+                p.targetY = ping.y;
+                p.wakeTimer = p.type === 'stalker' ? 3.2 : 2.3;
+                if (wasDormant) {
+                  sound.playPredatorWake(false);
+                  spawnBurst(p.x, p.y, '#ff425e', 8, 95);
+                }
+              }
+            }
+          }
+
+          if (ping.radius >= ping.maxRadius) state.pings.splice(i, 1);
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= Math.pow(0.18, dt);
+          p.vy *= Math.pow(0.18, dt);
+          p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+        for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+          const f = state.floatTexts[i];
+          f.y -= 36 * dt;
+          f.life -= dt;
+          if (f.life <= 0) state.floatTexts.splice(i, 1);
+        }
+      }
+
+      function pruneBehind(minWorldY) {
+        while (state.segments.length > 4 && state.segments[0].y < minWorldY) state.segments.shift();
+        state.islands = state.islands.filter(isl => isl.y >= minWorldY - 80);
+        state.relics = state.relics.filter(r => !r.collected && r.y >= minWorldY - 40);
+        state.predators = state.predators.filter(p => p.y >= minWorldY - 120);
+      }
+
+      function updateHUD() {
+        hudScore.textContent = Math.floor(state.score).toLocaleString();
+        hudMult.textContent = `×${state.blindMult}`;
+        if (state.blindMult >= 5) {
+          hudMult.style.color = '#f6b73c';
+          hudMult.style.borderColor = 'rgba(246,183,60,0.55)';
+        } else {
+          hudMult.style.color = '#2ef2d6';
+          hudMult.style.borderColor = 'rgba(46,242,214,0.35)';
+        }
+        hudDepth.textContent = `${Math.floor(state.depth).toLocaleString()}m`;
+        hudZone.textContent = ZONES[state.zoneIdx].name;
+
+        hudBlindSec.textContent = `${state.blindTime.toFixed(1)}s`;
+        let curStep = MULT_STEPS[0].t;
+        let nextStep = MULT_STEPS[MULT_STEPS.length - 1].t;
+        for (let i = 0; i < MULT_STEPS.length - 1; i++) {
+          if (state.blindProgress >= MULT_STEPS[i].t && state.blindProgress < MULT_STEPS[i + 1].t) {
+            curStep = MULT_STEPS[i].t;
+            nextStep = MULT_STEPS[i + 1].t;
+            break;
+          }
+        }
+        const pct = state.blindProgress >= MULT_STEPS[MULT_STEPS.length - 1].t
+          ? 100
+          : Math.min(100, Math.max(0, ((state.blindProgress - curStep) / (nextStep - curStep)) * 100));
+        hudBlindBar.style.width = `${pct}%`;
+
+        hudThreatBar.style.width = `${Math.min(100, state.agitation)}%`;
+        if (state.leviathan) {
+          hudThreatLabel.textContent = 'LEVIATHAN';
+          hudThreatLabel.style.color = '#ff425e';
+        } else if (state.agitation > 65) {
+          hudThreatLabel.textContent = 'HUNTED';
+          hudThreatLabel.style.color = '#ff425e';
+        } else if (state.agitation > 28) {
+          hudThreatLabel.textContent = 'STIRRING';
+          hudThreatLabel.style.color = '#f6b73c';
+        } else {
+          hudThreatLabel.textContent = 'CALM';
+          hudThreatLabel.style.color = '#5ac9c0';
+        }
+      }
+
+      function render() {
+        const dpr = canvas.width / Math.max(1, viewW);
+        const logicalH = viewH / renderScale;
+        const zone = ZONES[state.zoneIdx];
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
+        bgGrad.addColorStop(0, zone.bgTop);
+        bgGrad.addColorStop(1, zone.bgBot);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        ctx.translate(shakeX, shakeY);
+        ctx.scale(renderScale, renderScale);
+
+        for (const p of state.snow) {
+          ctx.fillStyle = `rgba(170, 232, 235, ${p.alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (state.mode === 'TITLE') {
+          // Subtle living abyssal sonar ambient pulse behind title overlay
+          const t = (state.titleTime * 0.35) % 1;
+          ctx.strokeStyle = `rgba(46, 242, 214, ${(1 - t) * 0.22})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(LOGICAL_W / 2, logicalH * 0.32, 30 + t * 280, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        const camY = state.cameraY;
+
+        if (state.mode === 'PLAYING') {
+          const sx = state.sub.x;
+          const sy = state.sub.y;
+          const auraR = 66;
+          const aura = ctx.createRadialGradient(sx, sy, 4, sx, sy, auraR);
+          aura.addColorStop(0, 'rgba(46, 242, 214, 0.14)');
+          aura.addColorStop(0.55, 'rgba(24, 110, 128, 0.05)');
+          aura.addColorStop(1, 'rgba(2, 6, 12, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(sx, sy, auraR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const segs = state.segments;
+        if (segs.length > 1) {
+          for (let i = 0; i < segs.length - 1; i++) {
+            const s0 = segs[i];
+            const s1 = segs[i + 1];
+            const y0 = s0.y - camY;
+            const y1 = s1.y - camY;
+            if (y1 < -40 || y0 > logicalH + 40) continue;
+
+            const nearL = Math.max(0, 1 - Math.hypot(state.sub.x - s0.leftX, state.sub.worldY - s0.y) / 72) * 0.28;
+            const nearR = Math.max(0, 1 - Math.hypot(state.sub.x - s0.rightX, state.sub.worldY - s0.y) / 72) * 0.28;
+            const litL = Math.min(1, Math.max(s0.litL, s1.litL) + nearL);
+            const litR = Math.min(1, Math.max(s0.litR, s1.litR) + nearR);
+
+            if (litL > 0.015) {
+              ctx.fillStyle = `hsla(${zone.sonarHue}, 70%, 14%, ${litL * 0.42})`;
+              ctx.beginPath();
+              ctx.moveTo(0, y0);
+              ctx.lineTo(s0.leftX, y0);
+              ctx.lineTo(s1.leftX, y1);
+              ctx.lineTo(0, y1);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.strokeStyle = `hsla(${zone.sonarHue}, 85%, 52%, ${litL * 0.22})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(Math.max(0, s0.leftX - 18), y0);
+              ctx.lineTo(Math.max(0, s1.leftX - 18), y1);
+              ctx.stroke();
+
+              ctx.strokeStyle = `hsla(${zone.sonarHue}, 92%, 64%, ${litL * 0.92})`;
+              ctx.lineWidth = 1.6 + litL * 1.1;
+              ctx.beginPath();
+              ctx.moveTo(s0.leftX, y0);
+              ctx.lineTo(s1.leftX, y1);
+              ctx.stroke();
+            }
+
+            if (litR > 0.015) {
+              ctx.fillStyle = `hsla(${zone.sonarHue}, 70%, 14%, ${litR * 0.42})`;
+              ctx.beginPath();
+              ctx.moveTo(LOGICAL_W, y0);
+              ctx.lineTo(s0.rightX, y0);
+              ctx.lineTo(s1.rightX, y1);
+              ctx.lineTo(LOGICAL_W, y1);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.strokeStyle = `hsla(${zone.sonarHue}, 85%, 52%, ${litR * 0.22})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(Math.min(LOGICAL_W, s0.rightX + 18), y0);
+              ctx.lineTo(Math.min(LOGICAL_W, s1.rightX + 18), y1);
+              ctx.stroke();
+
+              ctx.strokeStyle = `hsla(${zone.sonarHue}, 92%, 64%, ${litR * 0.92})`;
+              ctx.lineWidth = 1.6 + litR * 1.1;
+              ctx.beginPath();
+              ctx.moveTo(s0.rightX, y0);
+              ctx.lineTo(s1.rightX, y1);
+              ctx.stroke();
+            }
+
+            if (s0.ventSide !== 0) {
+              const vx = s0.ventSide < 0 ? s0.leftX : s0.rightX;
+              const pulse = 0.25 + 0.15 * Math.sin(state.elapsed * 4 + s0.idx);
+              const vg = ctx.createRadialGradient(vx, y0, 1, vx, y0, 22);
+              vg.addColorStop(0, `rgba(255, 118, 56, ${pulse})`);
+              vg.addColorStop(1, 'rgba(255, 118, 56, 0)');
+              ctx.fillStyle = vg;
+              ctx.beginPath();
+              ctx.arc(vx, y0, 22, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        for (const isl of state.islands) {
+          const sy = isl.y - camY;
+          if (sy < -60 || sy > logicalH + 60) continue;
+          const near = Math.max(0, 1 - Math.hypot(state.sub.x - isl.x, state.sub.worldY - isl.y) / (isl.r + 60)) * 0.3;
+          const lit = Math.min(1, isl.lit + near);
+          if (lit <= 0.015) continue;
+
+          ctx.save();
+          ctx.translate(isl.x, sy);
+          ctx.beginPath();
+          isl.pts.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = `hsla(${zone.sonarHue}, 65%, 12%, ${lit * 0.55})`;
+          ctx.fill();
+          ctx.strokeStyle = `hsla(${zone.sonarHue}, 92%, 64%, ${lit * 0.92})`;
+          ctx.lineWidth = 1.5 + lit * 0.9;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const rel of state.relics) {
+          if (rel.collected) continue;
+          const sy = rel.y - camY;
+          if (sy < -30 || sy > logicalH + 30) continue;
+
+          const near = Math.max(0, 1 - Math.hypot(state.sub.x - rel.x, state.sub.worldY - rel.y) / 76) * 0.45;
+          const ambientGlint = rel.rare ? 0.14 + 0.08 * Math.sin(rel.phase * 1.4) : 0.04;
+          const vis = Math.min(1, Math.max(rel.lit, near, ambientGlint));
+          if (vis <= 0.02) continue;
+
+          const col = rel.rare ? '#ffe27a' : '#f6b73c';
+          const r = rel.rare ? 8.5 : 6.5;
+
+          ctx.save();
+          ctx.translate(rel.x, sy);
+          const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 3.1);
+          halo.addColorStop(0, rel.rare ? `rgba(255, 226, 122, ${vis * 0.55})` : `rgba(246, 183, 60, ${vis * 0.45})`);
+          halo.addColorStop(1, 'rgba(246, 183, 60, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 3.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(rel.phase * 0.45);
+          ctx.fillStyle = col;
+          ctx.globalAlpha = vis;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.78, 0);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.78, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#fff9df';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const p of state.predators) {
+          const sy = p.y - camY;
+          if (sy < -80 || sy > logicalH + 80) continue;
+
+          const near = Math.max(0, 1 - Math.hypot(state.sub.x - p.x, state.sub.worldY - p.y) / 88) * 0.4;
+          const bodyVis = Math.min(1, Math.max(p.lit, near, p.alert * 0.22));
+          const eyeVis = Math.min(1, Math.max(p.alert * 0.95, p.lit * 0.9, near));
+          if (bodyVis <= 0.02 && eyeVis <= 0.02) continue;
+
+          ctx.save();
+          ctx.translate(p.x, sy);
+          ctx.rotate(p.angle);
+
+          if (p.type === 'stalker') {
+            if (bodyVis > 0.02) {
+              ctx.strokeStyle = p.alert > 0.3
+                ? `rgba(255, 66, 94, ${bodyVis * 0.85})`
+                : `rgba(180, 95, 118, ${bodyVis * 0.72})`;
+              ctx.lineWidth = 4.5;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(8, 0);
+              for (let k = 1; k <= 5; k++) {
+                const tx = 8 - k * 9;
+                const ty = Math.sin(p.tailPhase - k * 0.8) * (3 + k * 1.4);
+                ctx.lineTo(tx, ty);
+              }
+              ctx.stroke();
+            }
+          } else {
+            if (bodyVis > 0.02) {
+              ctx.fillStyle = `rgba(38, 8, 16, ${bodyVis * 0.88})`;
+              ctx.strokeStyle = p.alert > 0.3
+                ? `rgba(255, 66, 94, ${bodyVis * 0.95})`
+                : `rgba(210, 92, 112, ${bodyVis * 0.75})`;
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, p.r * 1.15, p.r * 0.85, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              const wag = Math.sin(p.tailPhase) * 5;
+              ctx.beginPath();
+              ctx.moveTo(-p.r, 0);
+              ctx.lineTo(-p.r - 11, -7 + wag);
+              ctx.lineTo(-p.r - 11, 7 + wag);
+              ctx.closePath();
+              ctx.stroke();
+            }
+          }
+
+          if (eyeVis > 0.05) {
+            const eyeColor = p.alert > 0.3 ? `rgba(255, 58, 88, ${eyeVis})` : `rgba(255, 180, 90, ${eyeVis * 0.7})`;
+            ctx.fillStyle = eyeColor;
+            ctx.shadowColor = '#ff3a58';
+            ctx.shadowBlur = p.alert > 0.3 ? 10 : 4;
+            ctx.beginPath();
+            ctx.arc(6, -4.5, p.alert > 0.3 ? 2.6 : 1.9, 0, Math.PI * 2);
+            ctx.arc(6, 4.5, p.alert > 0.3 ? 2.6 : 1.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+          ctx.restore();
+        }
+
+        if (state.leviathan) {
+          const lev = state.leviathan;
+          const sy = lev.y - camY;
+          if (lev.phase === 'WARN') {
+            const edgeX = lev.fromLeft ? 26 : LOGICAL_W - 26;
+            const blink = 0.5 + 0.5 * Math.sin(state.elapsed * 18);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 66, 94, ${0.18 + blink * 0.2})`;
+            ctx.setLineDash([8, 8]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, sy);
+            ctx.lineTo(LOGICAL_W, sy - 20);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = `rgba(255, 58, 88, ${0.65 + blink * 0.35})`;
+            ctx.shadowColor = '#ff3a58';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.ellipse(edgeX, sy - 10, 6, 3.2, 0, 0, Math.PI * 2);
+            ctx.ellipse(edgeX, sy + 10, 6, 3.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (lev.phase === 'CHARGE') {
+            ctx.save();
+            const dir = Math.sign(lev.vx);
+            for (let seg = 5; seg >= 0; seg--) {
+              const bx = lev.x - dir * seg * 34;
+              const by = sy + Math.sin(state.elapsed * 9 + seg * 1.1) * 14;
+              const rad = Math.max(10, lev.r - seg * 3);
+              ctx.fillStyle = 'rgba(20, 4, 10, 0.92)';
+              ctx.strokeStyle = `rgba(255, 66, 94, ${0.9 - seg * 0.12})`;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(bx, by, rad, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#ff3a58';
+            ctx.shadowColor = '#ff3a58';
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.arc(lev.x + dir * 10, sy - 9, 4, 0, Math.PI * 2);
+            ctx.arc(lev.x + dir * 10, sy + 9, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        for (const ping of state.pings) {
+          const py = ping.y - camY;
+          ctx.save();
+          ctx.strokeStyle = `hsla(${ping.hue}, 96%, 68%, ${ping.alpha * 0.85})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(ping.x, py, ping.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          if (ping.radius > 16) {
+            ctx.strokeStyle = `hsla(${ping.hue}, 90%, 56%, ${ping.alpha * 0.25})`;
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(ping.x, py, ping.radius - 6, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        for (const p of state.particles) {
+          const py = p.y - camY;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, py, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        if (state.mode === 'PLAYING') {
+          const sub = state.sub;
+          ctx.save();
+          ctx.translate(sub.x, sub.y);
+
+          const warn = Math.max(sub.wallWarn, sub.predWarn);
+          if (warn > 0.08) {
+            ctx.strokeStyle = `rgba(255, 66, 94, ${warn * 0.65})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 20 + Math.sin(state.elapsed * 22) * 2.5, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          if (sub.pingCooldown > 0) {
+            const prog = 1 - sub.pingCooldown / 0.62;
+            ctx.strokeStyle = 'rgba(46, 242, 214, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 19, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
+            ctx.stroke();
+          } else if (state.blindMult >= 3) {
+            ctx.strokeStyle = `rgba(246, 183, 60, ${0.22 + 0.14 * Math.sin(state.elapsed * 7)})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.rotate(sub.tilt);
+
+          ctx.fillStyle = '#0d2638';
+          ctx.strokeStyle = '#7bf5e4';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 10.5, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#3dc7ba';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-10, -4);
+          ctx.lineTo(-14, -7);
+          ctx.moveTo(10, -4);
+          ctx.lineTo(14, -7);
+          ctx.stroke();
+
+          ctx.fillStyle = '#f6b73c';
+          ctx.shadowColor = '#f6b73c';
+          ctx.shadowBlur = 9;
+          ctx.beginPath();
+          ctx.arc(0, 5.5, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.fillStyle = '#fff8dc';
+          ctx.beginPath();
+          ctx.arc(-1, 4.5, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        for (const f of state.floatTexts) {
+          const fy = f.y - camY;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, (f.life / f.maxLife) * 1.4));
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, fy);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function isInteractiveControl(target) {
+        return Boolean(target && target.closest && target.closest('.no-steer, button'));
+      }
+
+      diveFrame.addEventListener('pointerdown', (e) => {
+        if (isInteractiveControl(e.target)) return;
+        if (state.mode !== 'PLAYING') return;
+        e.preventDefault();
+        sound.ensure();
+
+        input.pointerActive = true;
+        input.pointerId = e.pointerId;
+        input.lastX = e.clientX;
+        input.lastY = e.clientY;
+        try {
+          diveFrame.setPointerCapture(e.pointerId);
+        } catch {}
+      }, { passive: false });
+
+      diveFrame.addEventListener('pointermove', (e) => {
+        if (!input.pointerActive || e.pointerId !== input.pointerId) return;
+        if (state.mode !== 'PLAYING') return;
+        e.preventDefault();
+
+        const dx = (e.clientX - input.lastX) / renderScale;
+        const dy = (e.clientY - input.lastY) / renderScale;
+        input.lastX = e.clientX;
+        input.lastY = e.clientY;
+
+        state.sub.targetX += dx * 1.18;
+        state.sub.targetY += dy * 1.1;
+      }, { passive: false });
+
+      function handlePointerRelease(e) {
+        if (!input.pointerActive || e.pointerId !== input.pointerId) return;
+        input.pointerActive = false;
+        input.pointerId = null;
+
+        if (state.mode === 'PLAYING') triggerPing(false);
+      }
+
+      diveFrame.addEventListener('pointerup', handlePointerRelease);
+      diveFrame.addEventListener('pointercancel', handlePointerRelease);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.keys.right = true;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') input.keys.up = true;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') input.keys.down = true;
+        if (e.code === 'KeyM') syncMuteUI(sound.toggleMute());
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.mode === 'PLAYING') triggerPing(false);
+          else if (state.mode === 'TITLE' || state.mode === 'GAMEOVER') startRun();
+        } else if (e.code === 'Enter') {
+          if (state.mode === 'TITLE' || state.mode === 'GAMEOVER') startRun();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.keys.right = false;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') input.keys.up = false;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') input.keys.down = false;
+      });
+
+      function setRunType(type) {
+        state.runType = type;
+        modeDailyBtn.classList.toggle('active', type === 'DAILY');
+        modeEndlessBtn.classList.toggle('active', type === 'ENDLESS');
+        updateRecordsUI();
+      }
+
+      function syncMuteUI(isMuted) {
+        iconSoundOn.classList.toggle('is-hidden', isMuted);
+        iconSoundOff.classList.toggle('is-hidden', !isMuted);
+      }
+
+      modeDailyBtn.addEventListener('click', () => setRunType('DAILY'));
+      modeEndlessBtn.addEventListener('click', () => setRunType('ENDLESS'));
+      btnStart.addEventListener('click', startRun);
+      btnRetry.addEventListener('click', startRun);
+
+      btnBackTitle.addEventListener('click', () => {
+        state.mode = 'TITLE';
+        sound.setAmbience(false, 0);
+        gameOverScreen.classList.add('hidden-panel');
+        hudLayer.classList.add('hud-hidden');
+        titleScreen.classList.remove('hidden-panel');
+        updateRecordsUI();
+      });
+
+      btnPauseMenu.addEventListener('click', () => {
+        state.mode = 'TITLE';
+        sound.setAmbience(false, 0);
+        hudLayer.classList.add('hud-hidden');
+        titleScreen.classList.remove('hidden-panel');
+        updateRecordsUI();
+      });
+
+      btnMute.addEventListener('click', () => syncMuteUI(sound.toggleMute()));
+
+      btnShare.addEventListener('click', async () => {
+        const text = buildShareText();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          btnShare.textContent = 'Copied!';
+          setTimeout(() => { btnShare.textContent = 'Copy Log'; }, 1800);
+        } catch {
+          btnShare.textContent = 'Copy Failed';
+          setTimeout(() => { btnShare.textContent = 'Copy Log'; }, 1800);
+        }
+      });
+
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      resizeCanvas();
+      initSnow();
+      syncMuteUI(sound.muted);
+      updateRecordsUI();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
