@@ -1580,7 +1580,7 @@
 
       function startRun() {
         state.todayKey=getTodayKey();
-        window.Arcade?.start(state.runType.toLowerCase());
+        window.Arcade?.start(state.runType==='DAILY'?'daily':'classic');
         sound.ensure();
         resizeCanvas();
 

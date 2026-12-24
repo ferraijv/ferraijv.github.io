@@ -141,7 +141,7 @@
   function summary(){
     if(i<0)return 'JF Arcade · '+date()+'\n'+games.map(([k,name],j)=>name+' · '+(record(j).today?.toLocaleString()??'—')).join('\n')+'\n'+location.origin+base+'#daily';
     if(!last)return '';
-    return games[i][1]+(last.mode==='daily'?' · Daily '+last.day:'')+' · '+last.score.toLocaleString()+' points\n'+location.origin+page+(last.mode==='daily'?'?daily=1':'');
+    return games[i][1]+(last.mode==='daily'?' · Daily '+last.day:'')+' · '+last.score.toLocaleString()+' points\n'+location.origin+page+(last.mode==='daily'?'?daily=1':i===2?'?mode=endless':'');
   }
   document.addEventListener('click',async e=>{
     let el=e.target.closest('a,button');if(!el)return;
