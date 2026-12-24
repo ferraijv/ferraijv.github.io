@@ -1,4 +1,6 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>One More Orbit</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js"></script>
+<style>body #teaser{display:none}#menu-links{position:fixed;width:100%;bottom:4.9%;text-shadow:0 1px 4px black}body #guide{bottom:11.5%}#end-links .jf-links{margin-top:14px}@media(max-height:530px){body #guide{bottom:9%}#menu-links{bottom:0}}</style>
+<title>One More Orbit</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;overflow:hidden;background:#060819;color:white;font-family:Arial,Helvetica,sans-serif;touch-action:none}
@@ -34,8 +36,8 @@ dialog::backdrop{background:#03061588;backdrop-filter:blur(5px)}h2{font-style:it
 <header><div class="stats"><div><small>SCORE</small><b id="points">0000</b></div><div><small>BEST</small><b id="best">0000</b></div></div>
 <button id="sound" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button><button hidden id="pause" aria-label="Pause">Ⅱ</button></header>
 <div id="title">ONE MORE<div>ORBIT</div></div>
-<div id="guide"><strong>HOLD TO ORBIT</strong>Release to launch · Hold again to catch</div><div id="teaser" style="position:fixed;bottom:5.8%;width:100%;text-align:center;color:#ffda8b;font:bold 11px Arial;letter-spacing:1.3px;pointer-events:none">EXPLORE THE STARS &nbsp; · &nbsp; UPGRADE EVERY 5</div><div id="signal" hidden></div>
-<div id="run" hidden></div><dialog id="panel"><h2></h2><p></p><button id="primary"></button><button id="second">Restart</button></dialog>
+<div id="guide"><strong>HOLD TO ORBIT</strong>Release to launch · Hold again to catch</div><div data-arcade id="menu-links"></div><div id="teaser" style="position:fixed;bottom:5.8%;width:100%;text-align:center;color:#ffda8b;font:bold 11px Arial;letter-spacing:1.3px;pointer-events:none">EXPLORE THE STARS &nbsp; · &nbsp; UPGRADE EVERY 5</div><div id="signal" hidden></div>
+<div id="run" hidden></div><dialog id="panel"><h2></h2><p></p><button id="primary"></button><button id="second">Restart</button><div id="end-links"></div></dialog>
 <script>
 const $=id=>document.getElementById(id),c=$('sky'),g=c.getContext('2d'),pi=Math.PI,tau=2*pi,C=Math.cos,S=Math.sin,R=Math.random
 let W,H,z,bg,mode,held,planets,ship,stage,score,best=0,cam,fire,trail,fx,angle,spin,elapsed,combo,flash,flashTime,speed,muted=false,ac,pointer,star=[],last=0
@@ -109,7 +111,7 @@ function shatter(){
  fragments=Array.from({length:50},(_,j)=>{let u=j*2.4,v=35+R()*94;return{x:p.x+17*C(u),y:p.y+17*S(u),vx:v*C(u),vy:v*S(u),r:2+R()*6,t:.8}})
 }
 function generate(){
-let a=planets[stage],side=R()<.5?-1:1
+let R=window.Arcade?.rng('map'+stage)??Math.random;let a=planets[stage],side=R()<.5?-1:1
 let gap=218+R()*28,phase=stage%10,zone=sector()%4
 turns=0;skim=broken=false;hole=null;fragments=[]
 let gravity=phase===6||(zone===1&&[1,4,8].includes(phase))
@@ -137,13 +139,13 @@ if(b.gravity){
 function value(b){return routes.length===1?1:b.risk?(has(7)?3:2):(has(7)?.5:1)}
 function vel(){return speed*(has(1)?1.2:1)}
 function addPoints(n){score+=n;if(score>best){best=score;try{localStorage.omoBranchBest=best}catch{}}hud()}
-function choose(i){
+function choose(i){window.Arcade?.track('upgrade_selected',{upgrade:cards[i]?.[0]||'bonus_'+i,transfers:stage});
 if(i===2)rescue=true;else if(i===8)addPoints(2000);else if(i===9)speed=Math.max(155,speed-75);else if(i===10){stars+=10;addPoints(has(4)?3000:1500)}else perks.push(i)
 cam=planets[stage].y;setRings();hud();waiting=true;held=false;pointer=null;mode='orbit';tone(440,.4,1100)
 }
 function draft(){
-mode='draft';held=false;pointer=null
-let pool=cards.map((_,i)=>i).filter(i=>!has(i)&&(i!==2||!rescue)),list=[]
+window.Arcade?.pause(true);mode='draft';held=false;pointer=null
+const R=window.Arcade?.rng('cards'+stage)??Math.random;let pool=cards.map((_,i)=>i).filter(i=>!has(i)&&(i!==2||!rescue)),list=[]
 while(pool.length&&list.length<3)list.push(pool.splice(Math.floor(R()*pool.length),1)[0])
 let p=$('panel'),restore=p.innerHTML
 p.className='pick'
@@ -164,17 +166,17 @@ $('points').textContent=(''+score).padStart(4,'0');$('best').textContent=(''+bes
 $('run').hidden=mode==='ready'||mode==='dead'
 $('run').innerHTML=stage+(stage===1?' TRANSFER':' TRANSFERS')+' &nbsp; · &nbsp; '+(5-stage%5)+' TO UPGRADE &nbsp; · &nbsp; ★ '+stars+'<br><span>'+perks.map(i=>cards[i][0]).concat(rescue?['Second Chance']:[]).join(' · ')+'</span>'
 }
-function reset(){mode='ready';held=waiting=rescue=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;perks=[];tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('teaser').hidden=$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
+function reset(){if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=rescue=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;perks=[];tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('teaser').hidden=$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
 function path(b=routes[0]){let x=b.x-ship.x,y=b.y-ship.y,f=C(ship.dir)*x+S(ship.dir)*y,h=Math.abs(S(ship.dir)*x-C(ship.dir)*y);return f>0&&h<b.r*.94}
 function say(msg,d){flash=msg;flashTime=d}
-function down(){if($('panel').open||held)return;held=true;waiting=false;if(mode==='ready'){mode='orbit';$('teaser').hidden=$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
+function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('teaser').hidden=$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
 function up(){if(!held)return;held=false;if(mode==='orbit'){mode='flight';if(planets[stage].fragile)shatter();tone(430,.27,115);say('HOLD TO CATCH',3);bonus=0}}
 c.onpointerdown=e=>{if(pointer==null){pointer=e.pointerId;c.setPointerCapture(pointer);down()}}
 c.onpointerup=e=>{if(e.pointerId===pointer){pointer=null;up()}}
 c.onpointercancel=()=>{pointer=null;pauseGame()}
 window.onkeydown=e=>{if(e.code==='Space'&&!$('panel').open){e.preventDefault();if(!e.repeat)down()}if(e.key==='Escape'&&!$('panel').open)pauseGame()}
 window.onkeyup=e=>{if(e.code==='Space')up()}
-function panel(title,body,btn,act,restart){let p=$('panel');p.querySelector('h2').textContent=title;p.querySelector('p').innerHTML=body;$('primary').textContent=btn;$('primary').onclick=()=>{p.close();act()};$('second').hidden=!restart;$('second').onclick=()=>{p.close();reset()};p.showModal()}
+function panel(title,body,btn,act,restart){let p=$('panel');window.Arcade?.pause(true);$('end-links').innerHTML=mode==='dead'&&window.Arcade?Arcade.links(true):'';p.querySelector('h2').textContent=title;p.querySelector('p').innerHTML=body;$('primary').textContent=btn;$('primary').onclick=()=>{p.close();act()};$('second').hidden=!restart;$('second').onclick=()=>{p.close();reset()};p.showModal()}
 $('panel').oncancel=e=>e.preventDefault()
 function pauseGame(help=false){if($('panel').open||mode==='dead'||(mode==='ready'&&!help))return;held=false;pointer=null
 panel(help?'How to fly':'Paused',help?'Hold anywhere or press Space to orbit. Release along the dotted line, then hold again before reaching a ring. Green guidance switches off after your first two consecutive catches.<br><br>At forks, cyan is safe and gold pays double. Fly through stars for points. Skim a black hole for +250 but avoid its center. Cracked planets collapse after two laps.<br><br>Upgrade every five transfers. Explore a new system every ten. Stay ahead of the supernova!':'Score · '+score+'<br>'+stage+' transfers · '+hard+' gold routes<br>'+perks.map(i=>cards[i][0]).join(' · '),'Continue',()=>{if(mode!=='ready')waiting=true},mode!=='ready')}
@@ -182,7 +184,7 @@ $('pause').onclick=()=>pauseGame();$('help').onclick=()=>pauseGame(true);window.
 function die(why){
 pointer=null;held=false
 if(rescue){rescue=false;broken=skim=false;turns=0;fragments=[];routes.forEach(b=>b.taken=false);fire=planets[stage].y+235;trail=[];mode='orbit';waiting=true;combo=bonus=0;place();hud();say('SECOND CHANCE',1.3);tone(250,.5,750);return}
-mode='dead';tone(180,.65,29);hud();panel(why,'<b>'+score+' points</b><br>'+stage+' transfers · '+hard+' gold routes · '+stars+' stars<br>Best '+best,'Try again',reset,false)}
+window.Arcade?.end(score,why,{transfers:stage,stars,gold_routes:hard});mode='dead';tone(180,.65,29);hud();panel(why,'<b>'+score+' points</b><br>'+stage+' transfers · '+hard+' gold routes · '+stars+' stars<br>Best '+best,'Try again',reset,false)}
 function land(b){
 let dx=ship.x-b.x,dy=ship.y-b.y
 spin=dx*S(ship.dir)-dy*C(ship.dir)>0?1:-1;angle=Math.atan2(dy,dx);stage++;planets.push(b);mode='orbit';place()
@@ -194,7 +196,7 @@ let gain=(skim?250:0)+Math.round(100*(speed/181)**2*combo*value(b)*(has(1)?1.5:1
 let slung=skim;bonus=0;addPoints(gain);generate();speed=Math.min(235,speed+1.6);elapsed=0;fire=Math.min(fire,b.y+310)
 say(stage===2?'CYAN 1×   /   GOLD 2×':(slung?'SLINGSHOT  ':'')+'+'+gain+'   ·   '+combo+'× COMBO',stage===2?3:1.2);tone(390+combo*72,.38,980)
 for(let j=0;j<24;j++)fx.push({x:ship.x,y:ship.y,vx:R()*170-85,vy:R()*170-85,t:.36})
-if(stage%5===0)draft()
+if(stage%5===0){window.Arcade?.track('level_complete',{level:stage/5,score});draft()}
 }
 function step(dt){if(waiting||mode==='ready'||mode==='dead'||mode==='draft')return
 if(has(3)&&mode==='flight'&&routes.some(b=>Math.hypot(ship.x-b.x,ship.y-b.y)<b.r+85))dt*=.65
@@ -302,5 +304,5 @@ $('signal').textContent=hole?'SKIM THE EDGE  +250':'COLLAPSE IN '+((2-turns)*tau
 if(mode==='breaking')$('signal').hidden=true
 }
 function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(!$('panel').open){while(dt>0){step(Math.min(dt,1/120));dt-=1/120}draw(now/1000)}requestAnimationFrame(frame)}
-resize();reset();window.onresize=()=>{resize();draw(performance.now()/1000)};requestAnimationFrame(frame)
+if(window.Arcade?.daily)$('guide').querySelector('strong').textContent='DAILY · HOLD TO ORBIT';resize();reset();window.onresize=()=>{resize();draw(performance.now()/1000)};requestAnimationFrame(frame)
 </script></html>
