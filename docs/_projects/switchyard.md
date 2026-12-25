@@ -7,6 +7,12 @@ play_url: /games/switchyard/
 
 [**Play Switchyard →**]({{ page.play_url | relative_url }})
 
+<div style="margin: 1.25rem 0; max-width: 360px;">
+  <video controls playsinline preload="metadata" poster="{{ '/assets/switchyard/poster.png' | relative_url }}" style="width: 100%; border-radius: 14px; background: #0b0f17; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);">
+    <source src="{{ '/assets/switchyard/trailer.mp4' | relative_url }}" type="video/mp4" />
+  </video>
+</div>
+
 Tap any glowing switch hub—or press keys 1–5 on a keyboard—to flip the active rail. You can pre-set switches early with no timing penalty; the continuous illuminated path always shows where incoming pods will route.
 
 Every rail segment runs on a unified two-beat cadence, so pods depart in musical phrases with breathers between expansions. Watch the NEXT strip at the top to read the next three pods ahead of the phrase.
