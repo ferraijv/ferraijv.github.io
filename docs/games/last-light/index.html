@@ -152,11 +152,15 @@ function next(){
 function spawn({a,kind}){
  const big=kind==='leviathan',heavy=kind==='brute',fast=kind==='dart';
  const max=big?wave*61:(10+wave*2.6)*(heavy?2.5:fast?.68:1);
- foes.push({a,kind,max,life:max,r:big?29:heavy?17:fast?9:12,d:294,
+ foes.push({a,kind,max,life:max,shield:big?wave*14:0,r:big?29:heavy?17:fast?9:12,d:294,
  speed:big?10:(21+wave*1.65)*(fast?1.65:heavy?.72:1),
  hit:big?100:heavy?18:fast?7:10,x:294*cos(a),y:294*sin(a),lit:0})
 }
-function damage(e,v){
+function damage(e,v,beam=false){
+ if(e.shield>0){
+  if(beam)e.shield=Math.max(0,e.shield-v);
+  return
+ }
  if(e.life<=0)return;
  e.life-=v*(1+.45*levels[8]);e.lit=.07;
  if(e.life<=0){
@@ -197,7 +201,7 @@ function update(dt){
  for(const e of foes){
  if(e.life<=0)continue;
  e.d-=dt*e.speed*(1-.14*levels[4]);e.x=cos(e.a)*e.d;e.y=sin(e.a)*e.d;e.lit-=dt;
- if(cos(e.a-angle)>cos(width()+e.r/e.d*.65))damage(e,(54+levels[1]*22)*dt);
+ if(cos(e.a-angle)>cos(width()+e.r/e.d*.65))damage(e,(54+levels[1]*22)*dt,true);
  for(let i=0;i<levels[5];i++){
  let a=orbit+i*tau/levels[5];
  if(hypot(e.x-102*cos(a),e.y-102*sin(a))<e.r+22)damage(e,155*dt)
@@ -210,7 +214,7 @@ function update(dt){
  $('score').textContent=points.toLocaleString();
  $('flare').disabled=cool>0;$('flare').textContent=cool>0?'Flare · '+Math.ceil(cool)+'s':'✦  Flare ready';
  $('meter').style.width=Math.min(100,100*clock/19)+'%';
- $('hint').textContent=clock<3?(wave%5===0?'Leviathan approaching':wave===1?'Sweep the shadows with your light':'Night '+wave):'';
+ $('hint').textContent=foes.some(e=>e.shield>0)?'Aim at the blue shield to break it':clock<3?(wave===1?'Sweep the shadows with your light':'Night '+wave):'';
  if(!hp)finish(false);
  else if(!queue.length&&!foes.length){points+=hp*2+Math.max(0,Math.floor((35-clock)*20));wave===10?finish(true):choose()}
 }
@@ -271,6 +275,9 @@ function monster(e){
  for(let i=-1;i<=1;i++)poly(c,'#070b20',i*r*.6-4,0,i*r*.8+sin(t*6+i)*4,-r*(2.2-Math.abs(i)*.5),i*r*.6+4,0);
  dot(c,0,0,r,e.lit>0?'#74395b':'#06091a');c.strokeStyle=col;c.lineWidth=1.4;c.stroke();
  for(let i of [-1,1])dot(c,i*r*.33,r*.18,r*.17,'#ffffde');
+ if(e.shield>0){
+ c.strokeStyle='#79edff';c.lineWidth=4;c.beginPath();c.arc(0,0,r+6,0,tau*e.shield/(14*wave));c.stroke()
+ }
  if(e.r>14){rect(-r,-r-6,r*2,3,'#101127');rect(-r,-r-6,r*2*e.life/e.max,3,col)}
  c.restore()
 }
