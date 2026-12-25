@@ -26,5 +26,10 @@ const covers=(()=>{
  '<path fill="#063548" d="M0 0h87L51 50l52 121-60 30V218H0M360 0h-56l-31 65 21 21-25 62-65 70h156"/><path fill="#031025" d="M0 0h60L24 54l43 37-22-3 31 38-30-13 42 42-13 17 80 46H0M360 0h-20l-43 69 26-9-36 50 23-8-45 60-48 56h143"/><path fill="#040b1c" d="M360 130Q291 113 223 167L175 143l12 40-20 25 54-25Q306 209 360 169"/><path d="M298 161l8 11 6-13 7 11 6-15 6 12 6-15" fill="#8cc9cc"/>'+
  dot(284,151,4,'#ff485d')+dot(284,151,1.5,'white')+
  '<g transform="translate(160 94) rotate(21)"><path d="M16-4L140-33V33L16 4" fill="#ffe991" opacity=".23"/><path d="M-30-12v24L-9 3v-6" fill="#ff9136"/><rect x="-22" y="-13" width="48" height="26" rx="13" fill="#ffb938"/><path d="M-6-13v-7h9" stroke="#ffd668" stroke-width="5" fill="none"/>'+dot(10,0,11,'#fff4b1')+dot(10,0,8,'#074770')+dot(12,-2,4,'#6ffff3')+'</g>'+repeat(12,i=>dot(123-i*3+rand()*12,85-i*5,rand()*3,'#b1fffb',.8)));
- return [pop,orbit,dive];
+ const light=wrap('#111933',grad('night',['#090f28','#386192','#f29488'],false)+grad('halo',['#fffcd3','#ffc56899','#ff955000'])+
+ '<rect width="360" height="150" fill="url(#night)"/>'+field(90,'#fff')+dot(78,58,18,'#fff6cf')+
+ '<path fill="#182549" d="M0 85L48 118L68 111L145 148H229L313 99L324 105L360 80V150H0Z"/><path fill="#123359" d="M0 142H360V218H0Z"/>'+
+ repeat(100,()=>'<rect fill="#7cc7ff" opacity=".34" x="'+rand()*360+'" y="'+(145+rand()*73)+'" width="'+rand()*26+'" height="1"/>')+
+ '<path fill="#ffd27c66" d="M180 81L360 5V83Z"/><path fill="#08152c" d="M95 187L150 147L195 137L251 187Z"/><path fill="#ffe4be" d="M169 91H191L200 153H160Z"/><path fill="#db5142" d="M166 111H194L196 126H164Z"/><path d="M160 74L180 58L200 74ZM159 88H201V95H159Z" fill="#251834"/>'+dot(180,81,52,'url(#halo)')+dot(180,81,10,'#fffadb'));
+ return [pop,orbit,dive,light];
 })();
