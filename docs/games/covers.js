@@ -26,5 +26,21 @@ const covers=(()=>{
  '<path fill="#063548" d="M0 0h87L51 50l52 121-60 30V218H0M360 0h-56l-31 65 21 21-25 62-65 70h156"/><path fill="#031025" d="M0 0h60L24 54l43 37-22-3 31 38-30-13 42 42-13 17 80 46H0M360 0h-20l-43 69 26-9-36 50 23-8-45 60-48 56h143"/><path fill="#040b1c" d="M360 130Q291 113 223 167L175 143l12 40-20 25 54-25Q306 209 360 169"/><path d="M298 161l8 11 6-13 7 11 6-15 6 12 6-15" fill="#8cc9cc"/>'+
  dot(284,151,4,'#ff485d')+dot(284,151,1.5,'white')+
  '<g transform="translate(160 94) rotate(21)"><path d="M16-4L140-33V33L16 4" fill="#ffe991" opacity=".23"/><path d="M-30-12v24L-9 3v-6" fill="#ff9136"/><rect x="-22" y="-13" width="48" height="26" rx="13" fill="#ffb938"/><path d="M-6-13v-7h9" stroke="#ffd668" stroke-width="5" fill="none"/>'+dot(10,0,11,'#fff4b1')+dot(10,0,8,'#074770')+dot(12,-2,4,'#6ffff3')+'</g>'+repeat(12,i=>dot(123-i*3+rand()*12,85-i*5,rand()*3,'#b1fffb',.8)));
- return [pop,orbit,dive];
+ const yard=wrap('#0e1420',grad('yglow',['#25486b88','#0e142000'])+dot(180,100,190,'url(#yglow)')+
+ '<path d="M180 0 V68" stroke="#1e293b" stroke-width="14" stroke-linecap="round"/><path d="M180 0 V68" stroke="#e2ebf7" stroke-width="4.5" stroke-linecap="round"/>'+
+ '<path d="M180 68 C135 94 102 122 68 172" fill="none" stroke="#334157" stroke-width="3.5" stroke-dasharray="6 7"/>'+
+ '<path d="M180 68 C225 94 258 122 292 172" fill="none" stroke="#1e293b" stroke-width="13" stroke-linecap="round"/><path d="M180 68 C225 94 258 122 292 172" fill="none" stroke="#e2ebf7" stroke-width="4.5" stroke-linecap="round"/>'+
+ '<path d="M114 114 C132 146 138 172 132 218" fill="none" stroke="#443009" stroke-width="11"/><path d="M114 114 C132 146 138 172 132 218" fill="none" stroke="#ffbe3b" stroke-width="4"/>'+
+ '<path d="M246 114 C228 146 222 172 228 218" fill="none" stroke="#0d3d28" stroke-width="11"/><path d="M246 114 C228 146 222 172 228 218" fill="none" stroke="#43f59b" stroke-width="4"/>'+
+ '<path d="M68 172 C52 190 42 204 34 218" fill="none" stroke="#38e8ff" stroke-width="4" opacity=".65"/>'+
+ '<path d="M292 172 C308 190 318 204 326 218" fill="none" stroke="#ff5a79" stroke-width="4.5"/>'+
+ dot(68,172,22,'#38e8ff33')+'<circle cx="68" cy="172" r="15" fill="#0e1420" stroke="#38e8ff" stroke-width="3.5"/>'+dot(68,172,5.5,'#38e8ff')+
+ dot(292,172,24,'#ff5a7938')+'<circle cx="292" cy="172" r="16" fill="#0e1420" stroke="#ff5a79" stroke-width="3.5"/><path d="M292 164l7 12h-14z" fill="#ff5a79"/>'+
+ dot(132,190,14,'#ffbe3b33')+'<path d="M132 183l6 7-6 7-6-7z" fill="#ffbe3b"/>'+
+ dot(228,190,14,'#43f59b33')+'<rect x="223" y="185" width="10" height="10" fill="#43f59b"/>'+
+ '<circle cx="180" cy="68" r="22" fill="#38e8ff22"/><circle cx="180" cy="68" r="16" fill="#151e2d" stroke="#eef3fa" stroke-width="3"/><g transform="translate(180 68) rotate(36)"><path d="M-6 0H6" stroke="#38e8ff" stroke-width="3" stroke-linecap="round"/><path d="M10 0L2-5V5Z" fill="#38e8ff"/></g>'+
+ '<g transform="translate(180 28) rotate(90)"><rect x="-12" y="-8" width="24" height="16" rx="8" fill="#38e8ff"/>'+dot(0,0,4,'#0b111b')+'</g>'+
+ '<g transform="translate(242 114) rotate(52)"><rect x="-12" y="-8" width="24" height="16" rx="8" fill="#ff5a79"/><path d="M0-4l4 7h-8z" fill="#0b111b" transform="rotate(-52)"/></g>'+
+ '<g transform="translate(128 152) rotate(78)"><rect x="-11" y="-7.5" width="22" height="15" rx="7.5" fill="#ffbe3b"/><path d="M0-4l4 4-4 4-4-4z" fill="#0b111b" transform="rotate(-78)"/></g>');
+ return [pop,orbit,dive,yard];
 })();

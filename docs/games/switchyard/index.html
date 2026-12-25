@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0e131b" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e131b'/%3E%3Cpath d='M32 10 V28 L16 52 M32 28 L48 52' fill='none' stroke='%23e8eef7' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='28' r='8' fill='%2338e8ff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../shared.css">
+  <script src="../arcade.js"></script>
+  <style>.overlay-panel.overlay-panel{justify-content:safe center;touch-action:pan-y}.overlay-panel>*{flex-shrink:0}#yard-more [data-copy]{display:none}.hidden-panel .jf-links{visibility:hidden}</style>
+  <title>SWITCHYARD — Beat-Quantized Transit Arcade</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background: #090d14;
+      color: #eef3fa;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .yard-viewport {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    @media (max-width: 540px) {
+      .yard-viewport {
+        padding: 0;
+      }
+    }
+
+    /* Concrete default height prevents 0px collapse in auto-sized iframes */
+    .yard-frame {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 680px;
+      min-height: 520px;
+      background: #0e131b;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(232, 238, 247, 0.12);
+      touch-action: none;
+    }
+
+    @media (max-width: 540px) {
+      .yard-frame {
+        max-width: 100%;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    canvas#yardCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* HUD */
+    .hud-layer {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+      color: #eef3fa;
+      transition: opacity 0.2s ease;
+    }
+
+    .hud-layer.hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-top-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .hud-score-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .hud-score {
+      font-size: 25px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-streak {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(67, 245, 155, 0.14);
+      color: #43f59b;
+      border: 1px solid rgba(67, 245, 155, 0.35);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #8b9bb4;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-phase {
+      color: #38e8ff;
+      font-weight: 700;
+    }
+
+    .hud-right {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lives-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: rgba(18, 25, 37, 0.86);
+      border: 1px solid rgba(232, 238, 247, 0.14);
+    }
+
+    .life-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff5a79;
+      box-shadow: 0 0 8px rgba(255, 90, 121, 0.65);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .life-dot.lost {
+      background: #2b364a;
+      box-shadow: none;
+      transform: scale(0.75);
+    }
+
+    .hud-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: rgba(18, 25, 37, 0.86);
+      border: 1px solid rgba(232, 238, 247, 0.16);
+      color: #b7c6db;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0;
+    }
+
+    .hud-btn:hover {
+      color: #ffffff;
+      border-color: rgba(232, 238, 247, 0.38);
+    }
+
+    /* Compact 3-Pod Upcoming Queue + 4-Beat Visual Pulse Bar */
+    .timetable-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(15, 21, 32, 0.78);
+      border: 1px solid rgba(232, 238, 247, 0.1);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+
+    .queue-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .queue-label {
+      color: #7c8da6;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    .queue-slots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .q-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(24, 34, 51, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .q-pill.is-next {
+      box-shadow: 0 0 10px rgba(56, 232, 255, 0.2);
+    }
+
+    .beat-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .bpm-text {
+      color: #7c8da6;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .beat-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .b-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2b374b;
+      transition: transform 0.08s ease, background 0.08s ease;
+    }
+
+    .b-dot.lit {
+      background: #38e8ff;
+      transform: scale(1.35);
+      box-shadow: 0 0 8px rgba(56, 232, 255, 0.8);
+    }
+
+    .b-dot.lit.downbeat {
+      background: #eef3fa;
+      box-shadow: 0 0 10px rgba(238, 243, 250, 0.85);
+    }
+
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-banner {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 25, 37, 0.9);
+      border: 1px solid rgba(56, 232, 255, 0.34);
+      color: #cfe4ff;
+      text-align: center;
+      transition: opacity 0.35s ease;
+    }
+
+    .hud-banner.hidden-banner {
+      opacity: 0;
+    }
+
+    /* OVERLAYS */
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 18px;
+      overflow-y: auto;
+      background: radial-gradient(circle at 50% 30%, rgba(20, 29, 44, 0.9), rgba(11, 15, 23, 0.97));
+      color: #eef3fa;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay-panel.over-layer {
+      z-index: 30;
+    }
+
+    .overlay-panel.hidden-panel {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .emblem {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: #141c2a;
+      border: 1px solid rgba(232, 238, 247, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+
+    .title-heading {
+      margin: 0 0 6px;
+      font-size: 29px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      padding-left: 0.16em;
+      color: #f4f7fc;
+      text-align: center;
+    }
+
+    .title-sub {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.48;
+      color: #93a4bc;
+      text-align: center;
+      max-width: 316px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+      max-width: 326px;
+      margin-bottom: 14px;
+    }
+
+    .mode-tab {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(20, 28, 42, 0.88);
+      border: 1px solid rgba(232, 238, 247, 0.14);
+      color: #93a4bc;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab.active {
+      background: rgba(56, 232, 255, 0.14);
+      color: #38e8ff;
+      border-color: rgba(56, 232, 255, 0.58);
+    }
+
+    .mode-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .mode-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #7d8fa8;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend-card {
+      width: 100%;
+      max-width: 326px;
+      border-radius: 14px;
+      background: rgba(15, 21, 32, 0.92);
+      border: 1px solid rgba(232, 238, 247, 0.12);
+      padding: 13px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #c2cfe0;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .legend-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: #38e8ff;
+      width: 18px;
+      flex-shrink: 0;
+    }
+
+    .station-chips {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(232, 238, 247, 0.09);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      width: 100%;
+      max-width: 326px;
+      padding: 14px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #eef3fa;
+      color: #0d131d;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(56, 232, 255, 0.18);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-primary:hover { background: #ffffff; }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .records-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #8b9bb4;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .records-row strong { color: #f4f7fc; }
+
+    /* GAME OVER CARD */
+    .over-card {
+      width: 100%;
+      max-width: 338px;
+      border-radius: 16px;
+      background: rgba(16, 22, 33, 0.97);
+      border: 1px solid rgba(232, 238, 247, 0.16);
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .over-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .over-mode {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #38e8ff;
+    }
+
+    .over-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 190, 59, 0.18);
+      color: #ffbe3b;
+      border: 1px solid rgba(255, 190, 59, 0.45);
+    }
+
+    .over-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ff5a79;
+    }
+
+    .over-cause {
+      margin: 0 0 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #96a7bf;
+    }
+
+    .over-score-box {
+      border-radius: 12px;
+      background: #0b1018;
+      border: 1px solid rgba(232, 238, 247, 0.1);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .over-score-lbl {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #8b9bb4;
+    }
+
+    .over-score-val {
+      font-size: 28px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #f4f7fc;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .stat-cell {
+      border-radius: 10px;
+      background: #141d2c;
+      border: 1px solid rgba(232, 238, 247, 0.09);
+      padding: 9px 6px;
+    }
+
+    .stat-lbl {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #8b9bb4;
+    }
+
+    .stat-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+      color: #f4f7fc;
+    }
+
+    .trace-box {
+      border-radius: 10px;
+      background: #0b1018;
+      border: 1px solid rgba(232, 238, 247, 0.1);
+      padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+
+    .trace-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #8b9bb4;
+      margin-bottom: 4px;
+    }
+
+    .trace-strip {
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .over-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .over-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(20, 29, 44, 0.9);
+      color: #c2cfe0;
+      border: 1px solid rgba(232, 238, 247, 0.18);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(232, 238, 247, 0.42);
+      color: #ffffff;
+    }
+
+    .desktop-footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #8b9bb4;
+    }
+
+    @media (max-width: 540px) {
+      .desktop-footer { display: none; }
+    }
+
+    .is-hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="yard-viewport">
+    <div id="yardFrame" class="yard-frame">
+      <canvas id="yardCanvas"></canvas>
+
+      <!-- In-Game HUD -->
+      <div id="hudLayer" class="hud-layer hud-hidden">
+        <div class="hud-top-wrap">
+          <div class="hud-top">
+            <div class="hud-left">
+              <div class="hud-score-row">
+                <span id="hudScore" class="hud-score">0</span>
+                <span id="hudStreak" class="hud-streak is-hidden">GROOVE ×0</span>
+              </div>
+              <div class="hud-meta">
+                <span id="hudRouted">0 ROUTED</span>
+                <span style="opacity:0.4">•</span>
+                <span id="hudPhase" class="hud-phase">LINE 01</span>
+              </div>
+            </div>
+
+            <div class="hud-right">
+              <div class="lives-pill" aria-label="Remaining signals">
+                <span id="life0" class="life-dot"></span>
+                <span id="life1" class="life-dot"></span>
+                <span id="life2" class="life-dot"></span>
+              </div>
+              <button id="btnMute" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound" class="hud-btn">
+                <svg id="iconSoundOn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="iconSoundOff" class="is-hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="23" y1="9" x2="17" y2="15"></line>
+                  <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+              </button>
+              <button id="btnAbort" type="button" title="Menu" aria-label="Menu" class="hud-btn">✕</button>
+            </div>
+          </div>
+
+          <!-- 3-Pod Upcoming Timetable + Visual 4-Beat Bar -->
+          <div class="timetable-bar">
+            <div class="queue-group">
+              <span class="queue-label">NEXT</span>
+              <div id="queueSlots" class="queue-slots"></div>
+            </div>
+            <div class="beat-group">
+              <span id="hudBpm" class="bpm-text">92 BPM</span>
+              <div class="beat-dots" aria-hidden="true">
+                <span id="bd0" class="b-dot downbeat"></span>
+                <span id="bd1" class="b-dot"></span>
+                <span id="bd2" class="b-dot"></span>
+                <span id="bd3" class="b-dot"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div id="hudBanner" class="hud-banner">Tap glowing switch hubs to route pods on the beat</div>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <section id="titleScreen" class="overlay-panel">
+        <div class="emblem">
+          <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
+            <path d="M32 8 V28 L14 54" stroke="#38e8ff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 28 L50 54" stroke="#3c4a62" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 6"/>
+            <circle cx="32" cy="28" r="9" fill="#0e131b" stroke="#eef3fa" stroke-width="3.5"/>
+            <circle cx="32" cy="28" r="3.5" fill="#38e8ff"/>
+          </svg>
+        </div>
+
+        <h1 class="title-heading">SWITCHYARD</h1>
+        <p class="title-sub">
+          A beat-quantized transit network. Every rail runs on the pulse—route pods cleanly to build the groove.
+        </p>
+
+        <div class="mode-grid">
+          <button id="modeDaily" type="button" class="mode-tab active">
+            <div class="mode-title">Daily Schedule</div>
+            <div id="dailyDateLabel" class="mode-sub">Today</div>
+          </button>
+          <button id="modeEndless" type="button" class="mode-tab">
+            <div class="mode-title">Endless Yard</div>
+            <div class="mode-sub">Fresh timetable</div>
+          </button>
+        </div>
+
+        <div class="legend-card">
+          <div class="legend-row">
+            <span class="legend-badge">01</span>
+            <span><strong style="color:#f4f7fc">Tap switches</strong> (or keys <strong style="color:#f4f7fc">1–5</strong>) anytime—pre-set early, no timing punishment.</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-badge">02</span>
+            <span>Watch the <strong style="color:#f4f7fc">NEXT</strong> strip at top to read the next 3 pods ahead of the phrase.</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-badge">03</span>
+            <span>Every clean dock lands <strong style="color:#f4f7fc">on the beat</strong> and layers music into the groove (100% playable muted).</span>
+          </div>
+          <div class="station-chips">
+            <span style="color:#38e8ff">● CYAN</span>
+            <span style="color:#ff5a79">▲ CORAL</span>
+            <span style="color:#ffbe3b">◆ AMBER</span>
+            <span style="color:#43f59b">■ MINT</span>
+          </div>
+        </div>
+
+        <button id="btnStart" type="button" class="btn-primary">Open Yard</button>
+
+        <div class="records-row">
+          <span>Best: <strong id="recBestScore">0</strong></span>
+          <span style="opacity:0.35">|</span>
+          <span>Most Routed: <strong id="recBestRouted" style="color:#38e8ff">0</strong></span>
+        </div>
+        <div data-arcade class="no-steer"></div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverScreen" class="overlay-panel over-layer hidden-panel">
+        <div class="over-card">
+          <div class="over-top">
+            <span id="overMode" class="over-mode">DAILY SCHEDULE</span>
+            <span id="overRecord" class="over-badge is-hidden">New Best</span>
+          </div>
+
+          <h2 id="overTitle" class="over-title">SERVICE SUSPENDED</h2>
+          <p id="overCause" class="over-cause">Signal fault on the network</p>
+
+          <div class="over-score-box">
+            <span class="over-score-lbl">Final Score</span>
+            <span id="overScore" class="over-score-val">0</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-cell">
+              <div class="stat-lbl">Routed</div>
+              <div id="overRouted" class="stat-val" style="color:#38e8ff">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-lbl">Max Groove</div>
+              <div id="overStreak" class="stat-val" style="color:#43f59b">0</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-lbl">Phase</div>
+              <div id="overPhase" class="stat-val" style="color:#ffbe3b">01</div>
+            </div>
+          </div>
+
+          <div class="trace-box">
+            <div class="trace-head">
+              <span>TRANSIT LOG</span>
+              <span id="overSwitches" style="color:#9eb2cc">0 flips</span>
+            </div>
+            <div id="overTrace" class="trace-strip">🔵🔴🟡🟢</div>
+          </div>
+
+          <div class="over-actions">
+            <button id="btnRetry" type="button" class="btn-primary" style="padding:12px 16px;font-size:13px;">Run Again</button>
+            <div class="over-actions-row">
+              <button id="btnShare" type="button" class="btn-ghost">Copy Log</button>
+              <button id="btnMenu" type="button" class="btn-ghost">Mode / Menu</button>
+            </div>
+            <div id="yard-more" class="no-steer"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="desktop-footer">
+      <span>Click switches or press 1–5 to flip rails</span>
+      <span style="opacity:0.4">•</span>
+      <span>Space to start / retry</span>
+      <span style="opacity:0.4">•</span>
+      <span>M to mute</span>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // LOGICAL TRANSIT BOARD (460 x 680) — EXACT BEAT-QUANTIZED RAILS
+      // Every edge takes EXACTLY 2 beats for Local pods, 1 beat for Express!
+      // Every station dock lands dead-on an exact integer beat.
+      // ============================================================
+      const LW = 460;
+      const LH = 680;
+
+      const LINES = [
+        { id: 'cyan',  name: 'CYAN',  color: '#38e8ff', dark: '#0b3844', shape: 'circle',   sym: '●', emoji: '🔵' },
+        { id: 'coral', name: 'CORAL', color: '#ff5a79', dark: '#451220', shape: 'triangle', sym: '▲', emoji: '🔴' },
+        { id: 'amber', name: 'AMBER', color: '#ffbe3b', dark: '#443009', shape: 'diamond',  sym: '◆', emoji: '🟡' },
+        { id: 'mint',  name: 'MINT',  color: '#43f59b', dark: '#0d3d28', shape: 'square',   sym: '■', emoji: '🟢' },
+      ];
+
+      // Shifted slightly downward (+44px) so top HUD + NEXT timetable bar never overlap Depot N
+      const NODES = {
+        DEPOT_N:  { x: 230, y: 118, kind: 'depot',   label: 'N' },
+        DEPOT_W:  { x: 54,  y: 196, kind: 'depot',   label: 'W', minPhase: 4 },
+        DEPOT_E:  { x: 406, y: 196, kind: 'depot',   label: 'E', minPhase: 5 },
+
+        S1:       { x: 230, y: 214, kind: 'switch',  key: '1', minPhase: 1 },
+        S2:       { x: 122, y: 332, kind: 'switch',  key: '2', minPhase: 2 },
+        S3:       { x: 338, y: 332, kind: 'switch',  key: '3', minPhase: 3 },
+        S4:       { x: 162, y: 476, kind: 'switch',  key: '4', minPhase: 4 },
+        S5:       { x: 298, y: 476, kind: 'switch',  key: '5', minPhase: 5 },
+
+        ST_CYAN:  { x: 64,  y: 472, kind: 'station', line: 0, minPhase: 1 },
+        ST_CORAL: { x: 396, y: 472, kind: 'station', line: 1, minPhase: 1 },
+        ST_AMBER: { x: 122, y: 612, kind: 'station', line: 2, minPhase: 2 },
+        ST_MINT:  { x: 338, y: 612, kind: 'station', line: 3, minPhase: 3 },
+      };
+
+      const EDGE_DEFS = [
+        { id: 'N_S1',     from: 'DEPOT_N', to: 'S1',       c1: [230, 152], c2: [230, 180], beats: 2, minPhase: 1 },
+        { id: 'W_S2',     from: 'DEPOT_W', to: 'S2',       c1: [82,  234], c2: [104, 282], beats: 2, minPhase: 4 },
+        { id: 'E_S3',     from: 'DEPOT_E', to: 'S3',       c1: [378, 234], c2: [356, 282], beats: 2, minPhase: 5 },
+
+        { id: 'S1_S2',    from: 'S1',      to: 'S2',       c1: [184, 246], c2: [146, 280], beats: 2, minPhase: 1, branchOf: 'S1', branchIdx: 0 },
+        { id: 'S1_S3',    from: 'S1',      to: 'S3',       c1: [276, 246], c2: [314, 280], beats: 2, minPhase: 1, branchOf: 'S1', branchIdx: 1 },
+
+        { id: 'S2_CYAN',  from: 'S2',      to: 'ST_CYAN',  c1: [86,  372], c2: [66,  414], beats: 2, minPhase: 1, branchOf: 'S2', branchIdx: 0, tint: 0 },
+        { id: 'S2_S4',    from: 'S2',      to: 'S4',       c1: [144, 376], c2: [158, 424], beats: 2, minPhase: 2, branchOf: 'S2', branchIdx: 1 },
+
+        { id: 'S3_CORAL', from: 'S3',      to: 'ST_CORAL', c1: [374, 372], c2: [394, 414], beats: 2, minPhase: 1, branchOf: 'S3', branchIdx: 0, tint: 1 },
+        { id: 'S3_S5',    from: 'S3',      to: 'S5',       c1: [316, 376], c2: [302, 424], beats: 2, minPhase: 3, branchOf: 'S3', branchIdx: 1 },
+
+        { id: 'S4_AMBER', from: 'S4',      to: 'ST_AMBER', c1: [146, 526], c2: [130, 566], beats: 2, minPhase: 2, branchOf: 'S4', branchIdx: 0, tint: 2 },
+        { id: 'S4_MINT',  from: 'S4',      to: 'ST_MINT',  c1: [212, 518], c2: [278, 560], beats: 2, minPhase: 4, branchOf: 'S4', branchIdx: 1, tint: 3 },
+
+        { id: 'S5_MINT',  from: 'S5',      to: 'ST_MINT',  c1: [314, 526], c2: [330, 566], beats: 2, minPhase: 3, branchOf: 'S5', branchIdx: 0, tint: 3 },
+        { id: 'S5_AMBER', from: 'S5',      to: 'ST_AMBER', c1: [248, 518], c2: [182, 560], beats: 2, minPhase: 5, branchOf: 'S5', branchIdx: 1, tint: 2 },
+      ];
+
+      // Smooth 5-phase progression: 1 source -> 2 sources (West) -> 3 sources (West + East)
+      const PHASES = [
+        {
+          num: 1, minRouted: 0,  bpm: 92,  colors: [0, 1],
+          phraseBeats: [0, 4, 8],
+        },
+        {
+          num: 2, minRouted: 12, bpm: 98,  colors: [0, 1, 2],
+          phraseBeats: [0, 4, 8, 12],
+        },
+        {
+          num: 3, minRouted: 26, bpm: 104, colors: [0, 1, 2, 3],
+          phraseBeats: [0, 3, 6, 10, 13],
+        },
+        {
+          num: 4, minRouted: 42, bpm: 108, colors: [0, 1, 2, 3],
+          // 2 sources (N + W) + S4 crossover
+          phraseBeats: [0, 3, 6, 10, 13],
+        },
+        {
+          num: 5, minRouted: 60, bpm: 112, colors: [0, 1, 2, 3],
+          // All 3 sources (N + W + E) + full crossover
+          phraseBeats: [0, 3, 6, 9, 12],
+        },
+      ];
+
+      // Precompute uniform arc-length tables so normalized progress u in [0..1] moves smoothly
+      function buildEdges() {
+        const map = {};
+        for (const def of EDGE_DEFS) {
+          const p0 = NODES[def.from];
+          const p3 = NODES[def.to];
+          const [c1x, c1y] = def.c1;
+          const [c2x, c2y] = def.c2;
+          const STEPS = 64;
+          const pts = [];
+          let totalLen = 0;
+          let prevX = p0.x, prevY = p0.y;
+          for (let i = 0; i <= STEPS; i++) {
+            const u = i / STEPS;
+            const mu = 1 - u;
+            const x = mu * mu * mu * p0.x + 3 * mu * mu * u * c1x + 3 * mu * u * u * c2x + u * u * u * p3.x;
+            const y = mu * mu * mu * p0.y + 3 * mu * mu * u * c1y + 3 * mu * u * u * c2y + u * u * u * p3.y;
+            if (i > 0) totalLen += Math.hypot(x - prevX, y - prevY);
+            pts.push({ x, y, s: totalLen });
+            prevX = x;
+            prevY = y;
+          }
+          map[def.id] = { ...def, p0, p3, pts, length: totalLen };
+        }
+        return map;
+      }
+
+      const EDGES = buildEdges();
+      const EDGE_LIST = Object.values(EDGES);
+
+      function sampleEdgeAtProgress(edge, frac) {
+        const d = Math.max(0, Math.min(1, frac)) * edge.length;
+        const pts = edge.pts;
+        let lo = 0, hi = pts.length - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].s <= d) lo = mid;
+          else hi = mid;
+        }
+        const a = pts[lo];
+        const b = pts[hi];
+        const span = Math.max(0.0001, b.s - a.s);
+        const f = (d - a.s) / span;
+        return {
+          x: a.x + (b.x - a.x) * f,
+          y: a.y + (b.y - a.y) * f,
+          angle: Math.atan2(b.y - a.y, b.x - a.x),
+        };
+      }
+
+      // ============================================================
+      // SEEDED PRNG & SAFE STORAGE
+      // ============================================================
+      function hashString(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getTodayKey() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      }
+
+      const storage = {
+        get(key, fallback) {
+          try {
+            const v = localStorage.getItem('switchyard_v2_' + key);
+            return v === null ? fallback : JSON.parse(v);
+          } catch { return fallback; }
+        },
+        set(key, val) {
+          try { localStorage.setItem('switchyard_v2_' + key, JSON.stringify(val)); } catch {}
+        },
+      };
+
+      // ============================================================
+      // GENERATIVE BEAT-SYNCED WEB AUDIO GROOVE ENGINE
+      // Lush 4-bar chord progression (Cm9 -> AbMaj7 -> Fm9 -> G7sus4)
+      // Every station dock harmonizes naturally with the live groove!
+      // ============================================================
+      const CHORDS = [
+        // Bar 0: Cm9  (root C, stab Eb/G, arp Bb/D, bell G5)
+        { bass: 130.81, stab: [311.13, 392.00], arp: 466.16, bell: 783.99, pad: [261.63, 311.13, 392.00] },
+        // Bar 1: AbMaj7
+        { bass: 103.83, stab: [261.63, 311.13], arp: 392.00, bell: 783.99, pad: [207.65, 261.63, 311.13] },
+        // Bar 2: Fm9
+        { bass: 87.31,  stab: [261.63, 349.23], arp: 466.16, bell: 698.46, pad: [174.61, 261.63, 311.13] },
+        // Bar 3: G7sus4 -> G7
+        { bass: 98.00,  stab: [293.66, 392.00], arp: 523.25, bell: 880.00, pad: [196.00, 293.66, 349.23] },
+      ];
+
+      class GrooveAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = storage.get('muted', false);
+          this.noiseBuf = null;
+        }
+
+        ensure() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              this.ctx = new AC();
+              // Prebuild crisp hi-hat noise buffer
+              const len = Math.floor(this.ctx.sampleRate * 0.08);
+              const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+              const data = buf.getChannelData(0);
+              for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.015));
+              this.noiseBuf = buf;
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return this.ctx;
+          } catch { return null; }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          storage.set('muted', this.muted);
+          return this.muted;
+        }
+
+        // Fires on every integer beat (0, 1, 2, 3...) — layers instruments as streak climbs!
+        playBeatPulse(beatIdx, streak, phase) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const stepInBar = beatIdx % 4;
+            const chordIdx = Math.floor(beatIdx / 8) % CHORDS.length;
+            const chord = CHORDS[chordIdx];
+
+            // Layer 0 (always): Soft warm sub kick on downbeats (1 & 3), gentle pulse on 2 & 4
+            const kick = ctx.createOscillator();
+            const kg = ctx.createGain();
+            kick.type = 'sine';
+            const isDown = stepInBar === 0 || stepInBar === 2;
+            kick.frequency.setValueAtTime(isDown ? 105 : 78, now);
+            kick.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+            const kickVol = isDown ? (streak >= 4 ? 0.13 : 0.075) : (streak >= 4 ? 0.05 : 0.025);
+            kg.gain.setValueAtTime(0.0001, now);
+            kg.gain.linearRampToValueAtTime(kickVol, now + 0.005);
+            kg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+            kick.connect(kg);
+            kg.connect(ctx.destination);
+            kick.start(now);
+            kick.stop(now + 0.16);
+
+            // Layer 1 (Streak >= 4): Soft crisp hi-hat on beats 2 & 4 (and offbeat feel)
+            if (streak >= 4 && this.noiseBuf && (stepInBar === 1 || stepInBar === 3)) {
+              const src = ctx.createBufferSource();
+              src.buffer = this.noiseBuf;
+              const hp = ctx.createBiquadFilter();
+              hp.type = 'highpass';
+              hp.frequency.value = 6500;
+              const hg = ctx.createGain();
+              hg.gain.setValueAtTime(0.045, now);
+              hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+              src.connect(hp);
+              hp.connect(hg);
+              hg.connect(ctx.destination);
+              src.start(now);
+            }
+
+            // Layer 2 (Streak >= 10): Warm Rhodes-like chord pad on Beat 0 of every bar
+            if (streak >= 10 && stepInBar === 0) {
+              chord.pad.forEach((f) => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, now);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(0.024, now + 0.05);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 1.2);
+              });
+            }
+
+            // Layer 3 (Streak >= 18 or Phase 4): Subtle rolling sub-bass groove on beat 0 & 3
+            if ((streak >= 18 || phase >= 4) && (stepInBar === 0 || stepInBar === 3)) {
+              const b = ctx.createOscillator();
+              const flt = ctx.createBiquadFilter();
+              const bg = ctx.createGain();
+              b.type = 'sawtooth';
+              b.frequency.setValueAtTime(chord.bass, now);
+              flt.type = 'lowpass';
+              flt.frequency.setValueAtTime(320, now);
+              flt.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+              bg.gain.setValueAtTime(0.0001, now);
+              bg.gain.linearRampToValueAtTime(0.055, now + 0.01);
+              bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+              b.connect(flt);
+              flt.connect(bg);
+              bg.connect(ctx.destination);
+              b.start(now);
+              b.stop(now + 0.3);
+            }
+          } catch {}
+        }
+
+        // Station dock plays a harmonized instrument note locked to the live chord!
+        playDock(lineIdx, beatIdx, express = false) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const chord = CHORDS[Math.floor(beatIdx / 8) % CHORDS.length];
+
+            if (lineIdx === 0) {
+              // CYAN: Warm resonant synth bass pluck (octave above sub)
+              const f = chord.bass * 2;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, now);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(0.16, now + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.4);
+            } else if (lineIdx === 1) {
+              // CORAL: Warm 2-note electric piano chord stab
+              chord.stab.forEach((f, idx) => {
+                const t = now + idx * 0.025;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, t);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(0.11, t + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.45);
+              });
+            } else if (lineIdx === 2) {
+              // AMBER: Bright marimba / xylophone arp note
+              const notes = express ? [chord.arp, chord.arp * 1.25] : [chord.arp];
+              notes.forEach((f, idx) => {
+                const t = now + idx * 0.055;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, t);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(0.13, t + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.30);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.32);
+              });
+            } else {
+              // MINT: Crystalline shimmer bell
+              const notes = [chord.bell, chord.bell * 1.5];
+              notes.forEach((f, idx) => {
+                const t = now + idx * 0.04;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, t);
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(0.095, t + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+                osc.connect(g);
+                g.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.5);
+              });
+            }
+          } catch {}
+        }
+
+        playSwitch(branchIdx, onBeat = false) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const f1 = branchIdx === 0 ? 480 : 620;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(onBeat ? f1 * 1.15 : f1, now);
+            osc.frequency.exponentialRampToValueAtTime(f1 * 0.52, now + 0.045);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(onBeat ? 0.14 : 0.11, now + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.06);
+          } catch {}
+        }
+
+        playExpand() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const t = now + i * 0.095;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, t);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.linearRampToValueAtTime(0.10, t + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+              osc.connect(g);
+              g.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.45);
+            });
+          } catch {}
+        }
+
+        playError() {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const flt = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(155, now);
+            osc.frequency.exponentialRampToValueAtTime(84, now + 0.28);
+            flt.type = 'lowpass';
+            flt.frequency.value = 320;
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.16, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+            osc.connect(flt);
+            flt.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.32);
+          } catch {}
+        }
+      }
+
+      const sound = new GrooveAudio();
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const yardFrame = document.getElementById('yardFrame');
+      const canvas = document.getElementById('yardCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const hudLayer = document.getElementById('hudLayer');
+      const hudScore = document.getElementById('hudScore');
+      const hudStreak = document.getElementById('hudStreak');
+      const hudRouted = document.getElementById('hudRouted');
+      const hudPhase = document.getElementById('hudPhase');
+      const hudBpm = document.getElementById('hudBpm');
+      const hudBanner = document.getElementById('hudBanner');
+      const queueSlots = document.getElementById('queueSlots');
+      const lifeDots = [document.getElementById('life0'), document.getElementById('life1'), document.getElementById('life2')];
+      const beatDots = [document.getElementById('bd0'), document.getElementById('bd1'), document.getElementById('bd2'), document.getElementById('bd3')];
+
+      const titleScreen = document.getElementById('titleScreen');
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const modeDailyBtn = document.getElementById('modeDaily');
+      const modeEndlessBtn = document.getElementById('modeEndless');
+      const dailyDateLabel = document.getElementById('dailyDateLabel');
+      const recBestScore = document.getElementById('recBestScore');
+      const recBestRouted = document.getElementById('recBestRouted');
+
+      const overMode = document.getElementById('overMode');
+      const overRecord = document.getElementById('overRecord');
+      const overTitle = document.getElementById('overTitle');
+      const overCause = document.getElementById('overCause');
+      const overScore = document.getElementById('overScore');
+      const overRouted = document.getElementById('overRouted');
+      const overStreak = document.getElementById('overStreak');
+      const overPhase = document.getElementById('overPhase');
+      const overSwitches = document.getElementById('overSwitches');
+      const overTrace = document.getElementById('overTrace');
+
+      const btnStart = document.getElementById('btnStart');
+      const btnRetry = document.getElementById('btnRetry');
+      const btnShare = document.getElementById('btnShare');
+      const btnMenu = document.getElementById('btnMenu');
+      const btnMute = document.getElementById('btnMute');
+      const btnAbort = document.getElementById('btnAbort');
+      const iconSoundOn = document.getElementById('iconSoundOn');
+      const iconSoundOff = document.getElementById('iconSoundOff');
+
+      // ============================================================
+      // GAME STATE (BEAT-CLOCK DRIVEN)
+      // ============================================================
+      const state = {
+        mode: 'TITLE',
+        runType: 'DAILY',
+        todayKey: getTodayKey(),
+        rng: Math.random,
+
+        phase: 1,
+        bpm: 92,
+        beat: 0,           // continuous musical beat clock
+        lastBeatInt: -1,
+        beatFlash: 0,      // 1 -> 0 decay on each beat for visual pulse!
+        breatherUntilBeat: 0,
+
+        score: 0,
+        routed: 0,
+        streak: 0,
+        bestStreak: 0,
+        lives: 3,
+        flips: 0,
+        shake: 0,
+        bannerTimer: 4.5,
+        lastErrorCause: '',
+        trace: [],
+
+        switches: {
+          S1: { state: 0, anim: 0, pulse: 0 },
+          S2: { state: 0, anim: 0, pulse: 0 },
+          S3: { state: 0, anim: 0, pulse: 0 },
+          S4: { state: 0, anim: 0, pulse: 0 },
+          S5: { state: 0, anim: 0, pulse: 0 },
+        },
+
+        // Pre-generated upcoming schedule queue (always keeps >= 5 pods planned ahead!)
+        schedule: [],
+        scheduledThroughBeat: 0,
+        scriptedCount: 0,
+        lastDepotLaunchBeat: { DEPOT_N: -10, DEPOT_W: -10, DEPOT_E: -10 },
+
+        pods: [],
+        effects: [],
+        floats: [],
+        stationPulse: [0, 0, 0, 0],
+      };
+
+      let viewW = LW, viewH = LH, scale = 1, offX = 0, offY = 0;
+
+      function fitFrameHeight() {
+        const winH = (window.visualViewport ? window.visualViewport.height : window.innerHeight) || 0;
+        const isMobile = (window.innerWidth || 600) <= 540;
+        if (winH >= 460) {
+          const target = isMobile ? winH : Math.min(830, winH - 54);
+          yardFrame.style.height = `${Math.max(510, Math.floor(target))}px`;
+        } else {
+          yardFrame.style.height = '680px';
+        }
+      }
+
+      function resizeCanvas() {
+        fitFrameHeight();
+        const rect = yardFrame.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width || LW));
+        const h = Math.max(460, Math.floor(rect.height || LH));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        viewW = w;
+        viewH = h;
+        scale = Math.min(viewW / LW, viewH / LH);
+        offX = (viewW - LW * scale) * 0.5;
+        offY = (viewH - LH * scale) * 0.5;
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCanvas);
+      if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resizeCanvas()).observe(yardFrame);
+      window.addEventListener('themechange', () => render());
+
+      // ============================================================
+      // GRAPH ROUTING & CONTINUOUS ACTIVE RAIL REACHABILITY
+      // ============================================================
+      function isSwitchInteractive(swId) {
+        return NODES[swId].minPhase <= state.phase;
+      }
+
+      function getOutgoingEdge(nodeId) {
+        if (nodeId === 'DEPOT_N') return EDGES.N_S1;
+        if (nodeId === 'DEPOT_W') return EDGES.W_S2;
+        if (nodeId === 'DEPOT_E') return EDGES.E_S3;
+        if (nodeId === 'S1') return state.switches.S1.state === 0 ? EDGES.S1_S2 : EDGES.S1_S3;
+        if (nodeId === 'S2') return state.phase < 2 || state.switches.S2.state === 0 ? EDGES.S2_CYAN : EDGES.S2_S4;
+        if (nodeId === 'S3') return state.phase < 3 || state.switches.S3.state === 0 ? EDGES.S3_CORAL : EDGES.S3_S5;
+        if (nodeId === 'S4') return state.phase < 4 || state.switches.S4.state === 0 ? EDGES.S4_AMBER : EDGES.S4_MINT;
+        if (nodeId === 'S5') return state.phase < 5 || state.switches.S5.state === 0 ? EDGES.S5_MINT : EDGES.S5_AMBER;
+        return null;
+      }
+
+      function computeActiveEdges() {
+        const active = new Set();
+        const queue = ['DEPOT_N'];
+        if (state.phase >= 4) queue.push('DEPOT_W');
+        if (state.phase >= 5) queue.push('DEPOT_E');
+        const visited = new Set();
+        while (queue.length) {
+          const nid = queue.shift();
+          if (visited.has(nid)) continue;
+          visited.add(nid);
+          const edge = getOutgoingEdge(nid);
+          if (edge && edge.minPhase <= state.phase) {
+            active.add(edge.id);
+            queue.push(edge.to);
+          }
+        }
+        return active;
+      }
+
+      function flipSwitch(swId) {
+        if (state.mode !== 'PLAYING' || !isSwitchInteractive(swId)) return;
+        const sw = state.switches[swId];
+        sw.state = sw.state === 0 ? 1 : 0;
+        sw.pulse = 1;
+        state.flips += 1;
+
+        // Check if flipped close to a musical beat (optional rhythmic flair—zero penalty for flipping early!)
+        const beatFrac = state.beat - Math.floor(state.beat);
+        const nearBeat = beatFrac <= 0.16 || beatFrac >= 0.84;
+        sound.playSwitch(sw.state, nearBeat);
+        if (nearBeat) {
+          const n = NODES[swId];
+          spawnRing(n.x, n.y, '#38e8ff', 36);
+        }
+
+        if (state.flips === 1 && state.bannerTimer > 1.2) {
+          state.bannerTimer = 1.0;
+        }
+      }
+
+      function showBanner(msg, dur = 2.8) {
+        hudBanner.textContent = msg;
+        hudBanner.classList.remove('hidden-banner');
+        state.bannerTimer = dur;
+      }
+
+      // ============================================================
+      // PHRASED BEAT-QUANTIZED TIMETABLE GENERATOR
+      // Keeps 4+ pods queued ahead so the NEXT strip is always full!
+      // ============================================================
+      function ensureSchedule() {
+        const cfg = PHASES[state.phase - 1];
+        const rng = state.rng;
+
+        while (state.schedule.length < 5) {
+          // Find next phrase beat strictly after scheduledThroughBeat and >= breatherUntilBeat
+          const startSearch = Math.max(state.scheduledThroughBeat + 1, state.breatherUntilBeat);
+          let launchBeat = -1;
+          for (let b = startSearch; b < startSearch + 32; b++) {
+            if (cfg.phraseBeats.includes(b % 16)) {
+              launchBeat = b;
+              break;
+            }
+          }
+          if (launchBeat < 0) launchBeat = startSearch + 4;
+          state.scheduledThroughBeat = launchBeat;
+
+          // Choose departure depot gradually: 1 source (P1-3) -> 2 sources N+W (P4) -> 3 sources N+W+E (P5)
+          let depotId = 'DEPOT_N';
+          if (state.phase === 4) {
+            depotId = rng() < 0.65 ? 'DEPOT_N' : 'DEPOT_W';
+          } else if (state.phase >= 5) {
+            const r = rng();
+            if (r < 0.50) depotId = 'DEPOT_N';
+            else if (r < 0.75) depotId = 'DEPOT_W';
+            else depotId = 'DEPOT_E';
+          }
+
+          let allowedColors = cfg.colors;
+          if (depotId === 'DEPOT_W') allowedColors = [0, 2, 3];
+          if (depotId === 'DEPOT_E') allowedColors = [1, 2, 3];
+
+          // Gentle onboarding: first 3 pods are Cyan -> Coral -> Cyan so player nails Switch 1 immediately
+          let lineIdx;
+          if (state.scriptedCount === 0) lineIdx = 0;
+          else if (state.scriptedCount === 1) lineIdx = 1;
+          else if (state.scriptedCount === 2) lineIdx = 0;
+          else lineIdx = allowedColors[Math.floor(rng() * allowedColors.length)];
+
+          state.lastDepotLaunchBeat[depotId] = launchBeat;
+          state.scriptedCount += 1;
+
+          state.schedule.push({
+            launchBeat,
+            depotId,
+            lineIdx,
+            express: false,
+          });
+        }
+        renderQueueUI();
+      }
+
+      function renderQueueUI() {
+        const next3 = state.schedule.slice(0, 3);
+        queueSlots.innerHTML = next3.map((item, idx) => {
+          const line = LINES[item.lineIdx];
+          const depotTag = state.phase >= 4 ? ` ${NODES[item.depotId].label}` : '';
+          return `<span class="q-pill${idx === 0 ? ' is-next' : ''}" style="color:${line.color};border-color:${line.color}${idx === 0 ? '88' : '33'}">${line.sym}${depotTag}</span>`;
+        }).join('');
+      }
+
+      function launchScheduledPod(item) {
+        const edge = getOutgoingEdge(item.depotId);
+        if (!edge) return;
+        const pos = sampleEdgeAtProgress(edge, 0);
+        state.pods.push({
+          lineIdx: item.lineIdx,
+          express: false,
+          edge,
+          edgeBeatProgress: 0,
+          beatRate: 1,
+          x: pos.x,
+          y: pos.y,
+          angle: pos.angle,
+          trail: [],
+        });
+      }
+
+      // ============================================================
+      // RUN LIFECYCLE
+      // ============================================================
+      function updateRecordsUI() {
+        dailyDateLabel.textContent = state.todayKey;
+        const kScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
+        const kRouted = state.runType === 'DAILY' ? `daily_routed_${state.todayKey}` : 'endless_routed';
+        recBestScore.textContent = storage.get(kScore, 0).toLocaleString();
+        recBestRouted.textContent = String(storage.get(kRouted, 0));
+      }
+
+      function syncHUD() {
+        hudScore.textContent = state.score.toLocaleString();
+        hudRouted.textContent = `${state.routed} ROUTED`;
+        hudPhase.textContent = `LINE 0${state.phase}`;
+        hudBpm.textContent = `${Math.round(state.bpm)} BPM`;
+        if (state.streak >= 3) {
+          hudStreak.textContent = state.streak >= 18 ? `FULL GROOVE ×${state.streak}` : `GROOVE ×${state.streak}`;
+          hudStreak.classList.remove('is-hidden');
+        } else {
+          hudStreak.classList.add('is-hidden');
+        }
+        for (let i = 0; i < 3; i++) lifeDots[i].classList.toggle('lost', i >= state.lives);
+      }
+
+      function startRun() {
+        sound.ensure();
+        resizeCanvas();
+        state.todayKey = getTodayKey();
+        window.Arcade?.start(state.runType === 'DAILY' ? 'daily' : 'classic');
+
+        const seed = state.runType === 'DAILY'
+          ? hashString('SWITCHYARD_BEAT_' + state.todayKey)
+          : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+
+        state.rng = mulberry32(seed);
+        state.mode = 'PLAYING';
+        state.phase = 1;
+        state.bpm = PHASES[0].bpm;
+        state.beat = -0.15; // clean lead-in before Beat 0 downbeat
+        state.lastBeatInt = -1;
+        state.beatFlash = 0;
+        state.breatherUntilBeat = 2;
+
+        state.score = 0;
+        state.routed = 0;
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.lives = 3;
+        state.flips = 0;
+        state.shake = 0;
+        state.lastErrorCause = '';
+        state.trace = [];
+
+        for (const k of Object.keys(state.switches)) state.switches[k] = { state: 0, anim: 0, pulse: 0 };
+
+        state.schedule = [];
+        state.scheduledThroughBeat = 1;
+        state.scriptedCount = 0;
+        state.lastDepotLaunchBeat = { DEPOT_N: -10, DEPOT_W: -10, DEPOT_E: -10 };
+        state.pods = [];
+        state.effects = [];
+        state.floats = [];
+        state.stationPulse = [0, 0, 0, 0];
+
+        ensureSchedule();
+
+        titleScreen.classList.add('hidden-panel');
+        gameOverScreen.classList.add('hidden-panel');
+        hudLayer.classList.remove('hud-hidden');
+        showBanner('Tap glowing switch hubs · Watch the NEXT queue', 4.2);
+        syncHUD();
+      }
+
+      function addTrace(sym) {
+        if (state.trace.length < 20) state.trace.push(sym);
+      }
+
+      function spawnBurst(x, y, color, count = 14, spd = 110) {
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+          const v = spd * (0.4 + Math.random() * 0.7);
+          state.effects.push({ kind: 'spark', x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, life: 0.45, maxLife: 0.45, color, r: 2 + Math.random() * 2.2 });
+        }
+      }
+
+      function spawnRing(x, y, color, maxR = 46) {
+        state.effects.push({ kind: 'ring', x, y, r: 12, maxR, life: 0.42, maxLife: 0.42, color });
+      }
+
+      function spawnFloat(x, y, text, color) {
+        state.floats.push({ x: Math.max(54, Math.min(LW - 54, x)), y, text, color, life: 0.95, maxLife: 0.95 });
+      }
+
+      function registerError(x, y, headline, detail) {
+        state.lives -= 1;
+        state.streak = 0;
+        state.shake = 10;
+        state.lastErrorCause = detail;
+        addTrace('✖');
+        sound.playError();
+        spawnBurst(x, y, '#ff5a79', 22, 150);
+        spawnRing(x, y, '#ff5a79', 56);
+        spawnFloat(x, y - 18, headline, '#ff5a79');
+        syncHUD();
+        if (state.lives <= 0) endRun(detail);
+      }
+
+      function endRun(cause) {
+        state.mode = 'GAMEOVER';
+        hudLayer.classList.add('hud-hidden');
+
+        window.Arcade?.end(state.score, cause || 'service_suspended', {
+          routed: state.routed,
+          groove_max: state.bestStreak,
+          phase: state.phase,
+          flips: state.flips,
+        });
+        if (window.Arcade) document.getElementById('yard-more').innerHTML = Arcade.links(true);
+
+        const kScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
+        const kRouted = state.runType === 'DAILY' ? `daily_routed_${state.todayKey}` : 'endless_routed';
+        const prevBest = storage.get(kScore, 0);
+        const isRecord = state.score > prevBest && state.score > 0;
+        if (state.score > prevBest) storage.set(kScore, state.score);
+        if (state.routed > storage.get(kRouted, 0)) storage.set(kRouted, state.routed);
+
+        overMode.textContent = state.runType === 'DAILY' ? `DAILY SCHEDULE • ${state.todayKey}` : 'ENDLESS YARD';
+        overRecord.classList.toggle('is-hidden', !isRecord);
+        overTitle.textContent = 'SERVICE SUSPENDED';
+        overCause.textContent = cause || 'Too many routing faults on the yard.';
+        overScore.textContent = state.score.toLocaleString();
+        overRouted.textContent = String(state.routed);
+        overStreak.textContent = String(state.bestStreak);
+        overPhase.textContent = `0${state.phase}`;
+        overSwitches.textContent = `${state.flips} switch flip${state.flips === 1 ? '' : 's'}`;
+        overTrace.textContent = state.trace.length ? state.trace.join('') : '—';
+        btnShare.textContent = 'Copy Log';
+
+        gameOverScreen.classList.remove('hidden-panel');
+        updateRecordsUI();
+      }
+
+      function buildShareText() {
+        const header = state.runType === 'DAILY'
+          ? `🚇 SWITCHYARD — Daily ${state.todayKey}`
+          : `🚇 SWITCHYARD — Endless`;
+        return [
+          header,
+          `SCORE: ${state.score.toLocaleString()} | ROUTED: ${state.routed} | GROOVE: ×${state.bestStreak}`,
+          state.trace.join(''),
+          `"${state.lastErrorCause || 'Shift complete'}"`,
+          ...(window.Arcade ? [location.origin + location.pathname + (state.runType === 'DAILY' ? '?daily=1' : '?mode=endless')] : []),
+        ].join('\n');
+      }
+
+      // ============================================================
+      // UPDATE LOOP (LOCKED TO MASTER BEAT CLOCK)
+      // ============================================================
+      function update(dt) {
+        // Switch blade spring animation
+        for (const id of Object.keys(state.switches)) {
+          const sw = state.switches[id];
+          sw.anim += (sw.state - sw.anim) * Math.min(1, dt * 22);
+          if (sw.pulse > 0) sw.pulse = Math.max(0, sw.pulse - dt * 3.2);
+        }
+
+        for (let i = 0; i < 4; i++) {
+          if (state.stationPulse[i] > 0) state.stationPulse[i] = Math.max(0, state.stationPulse[i] - dt * 2.4);
+        }
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 32);
+        if (state.beatFlash > 0) state.beatFlash = Math.max(0, state.beatFlash - dt * 3.8);
+
+        for (let i = state.effects.length - 1; i >= 0; i--) {
+          const fx = state.effects[i];
+          fx.life -= dt;
+          if (fx.kind === 'spark') {
+            fx.x += fx.vx * dt;
+            fx.y += fx.vy * dt;
+            fx.vx *= Math.pow(0.15, dt);
+            fx.vy *= Math.pow(0.15, dt);
+          } else {
+            fx.r += (fx.maxR - fx.r) * Math.min(1, dt * 11);
+          }
+          if (fx.life <= 0) state.effects.splice(i, 1);
+        }
+
+        for (let i = state.floats.length - 1; i >= 0; i--) {
+          const fl = state.floats[i];
+          fl.y -= 28 * dt;
+          fl.life -= dt;
+          if (fl.life <= 0) state.floats.splice(i, 1);
+        }
+
+        if (state.mode !== 'PLAYING') return;
+
+        if (state.bannerTimer > 0) {
+          state.bannerTimer -= dt;
+          if (state.bannerTimer <= 0) hudBanner.classList.add('hidden-banner');
+        }
+
+        // Smooth BPM scaling (gentler ramp in Phase 5 up to 122 BPM max)
+        const cfg = PHASES[state.phase - 1];
+        const targetBpm = cfg.bpm + (state.phase === 5 ? Math.min(10, Math.max(0, state.routed - 60) * 0.3) : 0);
+        state.bpm += (targetBpm - state.bpm) * Math.min(1, dt * 1.6);
+
+        const beatDelta = (state.bpm / 60) * dt;
+        state.beat += beatDelta;
+
+        // Trigger integer beat events (Backing groove + Visual beat bar + Quantized launches!)
+        const curBeatInt = Math.floor(state.beat);
+        if (curBeatInt > state.lastBeatInt && curBeatInt >= 0) {
+          state.lastBeatInt = curBeatInt;
+          state.beatFlash = 1;
+
+          // Update 4-dot visual beat indicator
+          const step4 = curBeatInt % 4;
+          for (let k = 0; k < 4; k++) beatDots[k].classList.toggle('lit', k === step4);
+
+          sound.playBeatPulse(curBeatInt, state.streak, state.phase);
+
+          // Launch any scheduled pod whose exact launchBeat arrived!
+          while (state.schedule.length && state.schedule[0].launchBeat <= curBeatInt) {
+            const item = state.schedule.shift();
+            launchScheduledPod(item);
+          }
+          ensureSchedule();
+        }
+
+        // Check Phase Expansion with generous 6-beat breather so player never gets blindsided!
+        let desiredPhase = 1;
+        for (const p of PHASES) {
+          if (state.routed >= p.minRouted) desiredPhase = p.num;
+        }
+        if (desiredPhase > state.phase) {
+          state.phase = desiredPhase;
+          sound.playExpand();
+
+          // Clear future unlaunched schedule and insert a clean 6-beat breather!
+          const curB = Math.max(0, Math.floor(state.beat));
+          state.breatherUntilBeat = curB + 6;
+          state.schedule = [];
+          state.scheduledThroughBeat = curB + 5;
+          ensureSchedule();
+
+          const labels = {
+            2: 'BREATHER · AMBER ◆ STATION & SWITCH 2 OPENING',
+            3: 'BREATHER · MINT ■ STATION & SWITCH 3 OPENING',
+            4: 'BREATHER · WEST FEEDER & SWITCH 4 OPENING',
+            5: 'BREATHER · EAST FEEDER & SWITCH 5 OPENING',
+          };
+          showBanner(labels[desiredPhase] || 'NEW LINE OPEN', 3.6);
+          syncHUD();
+        }
+
+        // Advance pods strictly in Beat units (exact 2 beats/edge Local, 1 beat/edge Express!)
+        for (let i = state.pods.length - 1; i >= 0; i--) {
+          const pod = state.pods[i];
+          pod.edgeBeatProgress += beatDelta * pod.beatRate;
+
+          while (pod.edgeBeatProgress >= pod.edge.beats) {
+            const overflowBeats = pod.edgeBeatProgress - pod.edge.beats;
+            const destId = pod.edge.to;
+            const destNode = NODES[destId];
+
+            if (destNode.kind === 'station') {
+              const expected = destNode.line;
+              if (pod.lineIdx === expected) {
+                state.routed += 1;
+                state.streak += 1;
+                if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+                const bonus = Math.min(100, Math.floor(state.streak / 5) * 20);
+                const pts = (pod.express ? 150 : 100) + bonus;
+                state.score += pts;
+                state.stationPulse[expected] = 1;
+                if (state.routed <= 14 || state.routed % 3 === 0) addTrace(LINES[expected].emoji);
+
+                sound.playDock(expected, Math.max(0, Math.round(state.beat)), pod.express);
+                spawnBurst(destNode.x, destNode.y, LINES[expected].color, 12, 95);
+                spawnRing(destNode.x, destNode.y, LINES[expected].color, 44);
+                spawnFloat(destNode.x, destNode.y - 24, `+${pts}`, LINES[expected].color);
+                syncHUD();
+              } else {
+                registerError(
+                  destNode.x,
+                  destNode.y,
+                  'WRONG LINE',
+                  `${LINES[pod.lineIdx].name} pod entered ${LINES[expected].name} station after ${state.routed} routed`
+                );
+              }
+              state.pods.splice(i, 1);
+              break;
+            } else {
+              const nextEdge = getOutgoingEdge(destId);
+              if (!nextEdge) {
+                state.pods.splice(i, 1);
+                break;
+              }
+              pod.edge = nextEdge;
+              pod.edgeBeatProgress = overflowBeats;
+            }
+          }
+
+          if (!state.pods[i]) continue;
+          const pos = sampleEdgeAtProgress(pod.edge, pod.edgeBeatProgress / pod.edge.beats);
+          pod.x = pos.x;
+          pod.y = pos.y;
+          pod.angle = pos.angle;
+          pod.trail.push({ x: pos.x, y: pos.y });
+          if (pod.trail.length > (pod.express ? 12 : 7)) pod.trail.shift();
+        }
+
+        // Check pod collisions
+        for (let i = state.pods.length - 1; i >= 0; i--) {
+          for (let j = i - 1; j >= 0; j--) {
+            const a = state.pods[i];
+            const b = state.pods[j];
+            if (!a || !b) continue;
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 20) {
+              const mx = (a.x + b.x) * 0.5;
+              const my = (a.y + b.y) * 0.5;
+              state.pods.splice(i, 1);
+              state.pods.splice(j, 1);
+              registerError(mx, my, 'COLLISION', `Two pods collided on the tracks after ${state.routed} routed`);
+              break;
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // RENDERING (MINIMALIST BAUHAUS TRANSIT MAP + VISUAL BEAT PULSE)
+      // ============================================================
+      function drawShapeIcon(c, shape, x, y, r, fill) {
+        c.fillStyle = fill;
+        c.beginPath();
+        if (shape === 'circle') {
+          c.arc(x, y, r, 0, Math.PI * 2);
+        } else if (shape === 'triangle') {
+          c.moveTo(x, y - r * 1.15);
+          c.lineTo(x + r * 1.1, y + r * 0.85);
+          c.lineTo(x - r * 1.1, y + r * 0.85);
+          c.closePath();
+        } else if (shape === 'diamond') {
+          c.moveTo(x, y - r * 1.15);
+          c.lineTo(x + r * 1.1, y);
+          c.lineTo(x, y + r * 1.15);
+          c.lineTo(x - r * 1.1, y);
+          c.closePath();
+        } else {
+          c.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+        }
+        c.fill();
+      }
+
+      function traceEdgePath(edge) {
+        ctx.beginPath();
+        ctx.moveTo(edge.p0.x, edge.p0.y);
+        ctx.bezierCurveTo(edge.c1[0], edge.c1[1], edge.c2[0], edge.c2[1], edge.p3.x, edge.p3.y);
+      }
+
+      function render() {
+        const dpr = canvas.width / Math.max(1, viewW);
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const bg = ctx.createRadialGradient(viewW * 0.5, viewH * 0.45, 40, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.72);
+        bg.addColorStop(0, '#161e2c');
+        bg.addColorStop(1, '#0b0f17');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const sx = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        const sy = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        ctx.translate(offX + sx, offY + sy);
+        ctx.scale(scale, scale);
+
+        const activeEdges = computeActiveEdges();
+        const beatBreath = state.mode === 'PLAYING' ? state.beatFlash : 0;
+
+        // ---- 1. INACTIVE RAILS ----
+        for (const edge of EDGE_LIST) {
+          if (edge.minPhase > state.phase) continue;
+          if (activeEdges.has(edge.id)) continue;
+          ctx.save();
+          traceEdgePath(edge);
+          ctx.strokeStyle = 'rgba(20, 28, 42, 0.9)';
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          traceEdgePath(edge);
+          ctx.strokeStyle = '#334157';
+          ctx.lineWidth = 3.2;
+          ctx.setLineDash([6, 7]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // ---- 2. ACTIVE RAILS (CONTINUOUS FROM DEPOTS) ----
+        for (const edge of EDGE_LIST) {
+          if (edge.minPhase > state.phase) continue;
+          if (!activeEdges.has(edge.id)) continue;
+          ctx.save();
+          traceEdgePath(edge);
+          ctx.strokeStyle = edge.tint !== undefined ? LINES[edge.tint].dark : '#1e293b';
+          ctx.lineWidth = 12;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          traceEdgePath(edge);
+          ctx.strokeStyle = edge.tint !== undefined ? LINES[edge.tint].color : '#e2ebf7';
+          ctx.lineWidth = 4.2 + beatBreath * 0.7;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Beat-synced directional chevron marching along branch!
+          if (edge.branchOf) {
+            const marchFrac = 0.22 + (((state.beat * 0.5) % 1 + 1) % 1) * 0.56;
+            const mp = sampleEdgeAtProgress(edge, marchFrac);
+            ctx.save();
+            ctx.translate(mp.x, mp.y);
+            ctx.rotate(mp.angle);
+            ctx.strokeStyle = '#0e131b';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-4, -4);
+            ctx.lineTo(2, 0);
+            ctx.lineTo(-4, 4);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // ---- 3. DEPOTS & BEAT-LOCKED TELEGRAPHS ----
+        for (const id of ['DEPOT_N', 'DEPOT_W', 'DEPOT_E']) {
+          const n = NODES[id];
+          if (n.minPhase && n.minPhase > state.phase) continue;
+
+          ctx.save();
+          ctx.translate(n.x, n.y);
+
+          // Subtle visual beat pulse ring on depot (great for muted play!)
+          if (beatBreath > 0.05) {
+            ctx.strokeStyle = `rgba(56, 232, 255, ${beatBreath * 0.28})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 19 + (1 - beatBreath) * 14, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = '#182233';
+          ctx.strokeStyle = '#536682';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 17, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#8fa3be';
+          ctx.font = '800 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(n.label, 0, 0.5);
+          ctx.restore();
+        }
+
+        // Show crisp countdown telegraph on depot for any pod launching within the next 2.2 beats!
+        if (state.mode === 'PLAYING') {
+          for (const item of state.schedule) {
+            const beatsLeft = item.launchBeat - state.beat;
+            if (beatsLeft > 2.2 || beatsLeft < -0.1) continue;
+            const n = NODES[item.depotId];
+            const line = LINES[item.lineIdx];
+            const prog = Math.max(0, Math.min(1, 1 - beatsLeft / 2.2));
+
+            ctx.save();
+            ctx.translate(n.x, n.y);
+            ctx.strokeStyle = line.color;
+            ctx.lineWidth = item.express ? 3.5 : 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = line.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, 13, 0, Math.PI * 2);
+            ctx.fill();
+            drawShapeIcon(ctx, line.shape, 0, 0, 5.2, '#0c121b');
+
+            if (item.express) {
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '900 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+              ctx.textAlign = 'center';
+              ctx.fillText('EXP', 0, -27);
+            }
+            ctx.restore();
+          }
+        }
+
+        // ---- 4. STATIONS ----
+        for (const id of ['ST_CYAN', 'ST_CORAL', 'ST_AMBER', 'ST_MINT']) {
+          const st = NODES[id];
+          if (st.minPhase > state.phase) continue;
+          const line = LINES[st.line];
+          const pulse = state.stationPulse[st.line];
+          const rad = 24 + pulse * 5.5 + beatBreath * 1.1;
+
+          ctx.save();
+          ctx.translate(st.x, st.y);
+
+          const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, rad + 16);
+          glow.addColorStop(0, line.color + '44');
+          glow.addColorStop(1, line.color + '00');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad + 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0e131b';
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          drawShapeIcon(ctx, line.shape, 0, 0, 9.2, line.color);
+
+          ctx.fillStyle = line.color;
+          ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(line.name, 0, rad + 14);
+          ctx.restore();
+        }
+
+        // ---- 5. SWITCH HUBS ----
+        for (const id of ['S1', 'S2', 'S3', 'S4', 'S5']) {
+          const n = NODES[id];
+          if (n.minPhase > state.phase) continue;
+          const sw = state.switches[id];
+          const edge0 = EDGE_LIST.find(e => e.branchOf === id && e.branchIdx === 0);
+          const edge1 = EDGE_LIST.find(e => e.branchOf === id && e.branchIdx === 1);
+          const ang0 = sampleEdgeAtProgress(edge0, 0.14).angle;
+          const ang1 = sampleEdgeAtProgress(edge1, 0.14).angle;
+
+          let diff = ang1 - ang0;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const bladeAng = ang0 + diff * sw.anim;
+
+          ctx.save();
+          ctx.translate(n.x, n.y);
+
+          ctx.fillStyle = `rgba(56, 232, 255, ${0.07 + beatBreath * 0.06 + sw.pulse * 0.25})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, 27 + sw.pulse * 8 + beatBreath * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#151e2d';
+          ctx.strokeStyle = sw.pulse > 0.1 ? '#38e8ff' : '#dbe6f5';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.save();
+          ctx.rotate(bladeAng);
+          ctx.strokeStyle = '#38e8ff';
+          ctx.fillStyle = '#38e8ff';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-7, 0);
+          ctx.lineTo(7, 0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(3, -5.5);
+          ctx.lineTo(3, 5.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Key badge 1..5
+          ctx.fillStyle = 'rgba(14, 19, 27, 0.92)';
+          ctx.strokeStyle = 'rgba(219, 230, 245, 0.35)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(17, -17, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#b9c9de';
+          ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(n.key, 17, -16.5);
+          ctx.restore();
+        }
+
+        // ---- 6. COMMUTER PODS ----
+        for (const pod of state.pods) {
+          const line = LINES[pod.lineIdx];
+
+          if (pod.trail.length > 1) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            for (let k = 1; k < pod.trail.length; k++) {
+              const a = k / pod.trail.length;
+              ctx.strokeStyle = line.color;
+              ctx.globalAlpha = a * (pod.express ? 0.48 : 0.26);
+              ctx.lineWidth = a * (pod.express ? 11 : 7);
+              ctx.beginPath();
+              ctx.moveTo(pod.trail[k - 1].x, pod.trail[k - 1].y);
+              ctx.lineTo(pod.trail[k].x, pod.trail[k].y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(pod.x, pod.y);
+          ctx.rotate(pod.angle);
+
+          const len = pod.express ? 18 : 13;
+          const wid = 9.5;
+          ctx.fillStyle = line.color;
+          ctx.shadowColor = line.color;
+          ctx.shadowBlur = pod.express ? 14 : 8;
+          ctx.beginPath();
+          ctx.roundRect(-len, -wid, len * 2, wid * 2, wid);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          if (pod.express) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-11, -5);
+            ctx.lineTo(-7, 0);
+            ctx.lineTo(-11, 5);
+            ctx.stroke();
+          }
+
+          ctx.rotate(-pod.angle);
+          drawShapeIcon(ctx, line.shape, 0, 0, 5.2, '#0c121b');
+          ctx.restore();
+        }
+
+        // ---- 7. EFFECTS & FLOATS ----
+        for (const fx of state.effects) {
+          const a = Math.max(0, fx.life / fx.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a;
+          if (fx.kind === 'spark') {
+            ctx.fillStyle = fx.color;
+            ctx.beginPath();
+            ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = fx.color;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.font = '800 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        for (const fl of state.floats) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, (fl.life / fl.maxLife) * 1.4));
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, fl.x, fl.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // INPUT & CONTROLS
+      // ============================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'PLAYING') return;
+        e.preventDefault();
+        sound.ensure();
+
+        const rect = canvas.getBoundingClientRect();
+        const lx = (e.clientX - rect.left - offX) / scale;
+        const ly = (e.clientY - rect.top - offY) / scale;
+
+        let bestId = null;
+        let bestDist = 50;
+        for (const id of ['S1', 'S2', 'S3', 'S4', 'S5']) {
+          if (!isSwitchInteractive(id)) continue;
+          const n = NODES[id];
+          const d = Math.hypot(lx - n.x, ly - n.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestId = id;
+          }
+        }
+        if (bestId) flipSwitch(bestId);
+      }, { passive: false });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyM') {
+          syncMuteUI(sound.toggleMute());
+          return;
+        }
+        if (state.mode === 'PLAYING') {
+          if (e.key >= '1' && e.key <= '5') flipSwitch('S' + e.key);
+        } else if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          startRun();
+        }
+      });
+
+      function setRunType(type) {
+        state.runType = type;
+        modeDailyBtn.classList.toggle('active', type === 'DAILY');
+        modeEndlessBtn.classList.toggle('active', type === 'ENDLESS');
+        updateRecordsUI();
+      }
+
+      function syncMuteUI(isMuted) {
+        iconSoundOn.classList.toggle('is-hidden', isMuted);
+        iconSoundOff.classList.toggle('is-hidden', !isMuted);
+      }
+
+      modeDailyBtn.addEventListener('click', () => setRunType('DAILY'));
+      modeEndlessBtn.addEventListener('click', () => setRunType('ENDLESS'));
+      btnStart.addEventListener('click', startRun);
+      btnRetry.addEventListener('click', startRun);
+      btnMute.addEventListener('click', () => syncMuteUI(sound.toggleMute()));
+
+      function returnToMenu() {
+        state.mode = 'TITLE';
+        hudLayer.classList.add('hud-hidden');
+        gameOverScreen.classList.add('hidden-panel');
+        titleScreen.classList.remove('hidden-panel');
+        updateRecordsUI();
+      }
+      btnMenu.addEventListener('click', returnToMenu);
+      btnAbort.addEventListener('click', () => {
+        if (state.mode === 'PLAYING') {
+          window.Arcade?.end(state.score, 'abandoned', { routed: state.routed, phase: state.phase });
+        }
+        returnToMenu();
+      });
+
+      btnShare.addEventListener('click', async () => {
+        const text = buildShareText();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          window.Arcade?.track('score_copied', { format: 'transit_log' });
+          btnShare.textContent = 'Copied!';
+          setTimeout(() => { btnShare.textContent = 'Copy Log'; }, 1800);
+        } catch {
+          btnShare.textContent = 'Copy Failed';
+          setTimeout(() => { btnShare.textContent = 'Copy Log'; }, 1800);
+        }
+      });
+
+      // ============================================================
+      // MAIN LOOP
+      // ============================================================
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      resizeCanvas();
+      syncMuteUI(sound.muted);
+      if (window.Arcade && new URLSearchParams(location.search).get('mode') === 'endless') setRunType('ENDLESS');
+      updateRecordsUI();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
