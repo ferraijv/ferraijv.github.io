@@ -3,7 +3,8 @@
   const games = [
     ['greedy-bubble','Greedy Bubble','#ff98da'],
     ['one-more-orbit','One More Orbit','#90caff'],
-    ['blind-dive','Blind Dive','#60ead5']
+    ['blind-dive','Blind Dive','#60ead5'],
+    ['last-light','Last Light','#ffd486']
   ];
   const slug = location.pathname.split('/')[2]?.replace('index.html','') || 'arcade';
   const i = games.findIndex(g => g[0] === slug);
@@ -72,7 +73,7 @@
     if(!p){
       p=document.createElement('dialog');p.id='jf-options';p.className='no-steer';
       p.setAttribute('aria-label','Arcade analytics');
-      p.innerHTML='<strong>Share arcade stats?</strong><p>Optional Google Analytics across these three games and the arcade uses cookies, device information and local play dates to measure plays, scores, retries, return visits and game switches. No ad personalization. Your scores stay saved either way.</p><a target="_blank" rel="noreferrer" href="https://policies.google.com/technologies/partner-sites">How Google uses data ↗</a><div><button data-choice="no">No thanks</button><button data-choice="yes">Allow</button></div>';
+      p.innerHTML='<strong>Share arcade stats?</strong><p>Optional Google Analytics across these games and the arcade uses cookies, device information and local play dates to measure plays, scores, retries, return visits and game switches. No ad personalization. Your scores stay saved either way.</p><a target="_blank" rel="noreferrer" href="https://policies.google.com/technologies/partner-sites">How Google uses data ↗</a><div><button data-choice="no">No thanks</button><button data-choice="yes">Allow</button></div>';
       document.body.append(p);
     }
     p.showModal();
@@ -127,11 +128,11 @@
   function record(n){
     const key=games[n][0],d=parse('jf-daily-'+key);
     const today=d?.day===date()?d.score:null;
-    const best=[parse('greedy-bubble-v2')?.best,parse('omoBranchBest'),parse('blind_dive_endless_score')][n];
+    const best=[parse('greedy-bubble-v2')?.best,parse('omoBranchBest'),parse('blind_dive_endless_score'),parse('last-light-best')][n];
     return {best:best||0,today:n===2?(parse('blind_dive_daily_score_'+date())??today):today};
   }
   function links(result=false){
-    let n=(i+1+Math.max(number-1,0)%2)%3;
+    let n=(i+1+Math.max(number-1,0)%(games.length-1))%games.length;
     if(result&&last&&!last.shown){last.shown=true;track('recommendation_view',{target_game:games[n][0],game_mode:last.mode})}
     const url=base+games[n][0]+'/?from='+slug+(last?.mode==='daily'?'&daily=1':n===2?'&mode=endless':'');
     return '<div class="jf-links no-steer"><a href="/games/?from='+slug+((result?last?.mode==='daily':daily)?'#daily':'')+'">← Arcade</a>'+
