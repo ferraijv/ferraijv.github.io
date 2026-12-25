@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Last Light · JF Arcade</title>
+<link rel="stylesheet" href="../shared.css">
+<script src="../arcade.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071225;color:#fff2cd;font:16px system-ui;text-align:center;user-select:none}
+canvas,section{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:inherit;color:inherit;background:#0b1931da;border:1px solid #8eaec655;border-radius:9px;cursor:pointer;padding:11px 16px}
+button:hover,button:focus-visible{border-color:#ffd473;filter:brightness(1.15)}
+button:active{transform:translateY(2px)}
+#tools,header{position:fixed;top:max(env(safe-area-inset-top),14px);display:flex;align-items:center;gap:8px}
+#tools{right:14px}#tools button{width:44px;height:44px;padding:8px;display:grid;place-items:center}
+header{left:16px;text-align:left;font-weight:700;gap:16px;text-shadow:0 2px 6px #001}
+small,.label{display:block;text-transform:uppercase;font:bold 11px system-ui;letter-spacing:2px;color:#a8cde7}
+.label{color:#ffd881;letter-spacing:3px}
+h1,h2{font:normal clamp(34px,6vw,62px)/1 Georgia,serif;margin:12px 0}
+h1{font-size:min(13.6vw,13vh,140px);letter-spacing:.05em;text-shadow:0 4px 25px #fdb55735,0 4px 0 #141730}
+#title{position:absolute;top:14%;width:100%}
+#intro{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));width:100%;background:linear-gradient(transparent,#051023cc 70%);padding:10px}
+.primary{border:1px solid #ffeab0;background:linear-gradient(#ffe39a,#f7b452);box-shadow:0 4px #ae6425,0 0 32px #ffb53935;color:#261a14;font-weight:800;min-width:220px;padding:15px 28px;letter-spacing:.4px}
+p{color:#c3d8ed;font-size:15px;line-height:1.5;margin:14px auto 18px}
+#home{pointer-events:none}#home :is(button,a){pointer-events:auto}
+#panel{background:#040d21d9;display:grid;place-items:center;overflow:auto;backdrop-filter:blur(5px);touch-action:pan-y;padding:20px 12px}
+#panel>div{width:min(660px,100%)}[hidden]{display:none!important}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{padding:22px 14px;text-align:left;background:linear-gradient(150deg,#20364f,#0c1931);font-size:14px;line-height:1.45;color:#caddeb}
+.card b{display:block;color:#fff0cf;margin:10px 0;font-size:17px}
+.card i{font:32px Georgia;color:#ffcf73}
+#meter{position:fixed;top:0;left:0;height:3px;background:#ffc460}
+#flare{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-width:158px;border-color:#e9bc69;color:#ffdb8a;font-weight:bold}
+#flare:disabled{color:#94a7bc;border-color:#546682}
+#hint{position:fixed;width:100%;bottom:13%;pointer-events:none;font-size:14px;text-shadow:0 2px 4px black}
+@media(max-width:600px){#choices{grid-template-columns:1fr}.card{padding:12px}.card i{float:left;width:45px;text-align:center;margin:8px 10px 10px 0}.card b{margin:0 0 4px}header{gap:11px;font-size:14px}small{letter-spacing:1px;font-size:10px}#title{top:18%}#intro{bottom:4%}#intro p{font-size:13px}}
+@media(max-height:550px){#title{top:5%}#intro{bottom:0;padding:3px}#intro p{margin:4px;font-size:12px}#intro .primary{padding:8px}#title h1{margin:3px}#hint{bottom:18%}.card{padding:10px}#flare{bottom:5px;padding:7px}}
+</style>
+<canvas aria-label="Aim your beam at the approaching shadows"></canvas>
+<section id="home"><div id="title"><span class="label" id="mode"></span><h1>LAST LIGHT</h1><small>Hold the coast for ten nights</small></div>
+<div id="intro"><button id="play" class="primary">Start watch &nbsp; ▸</button>
+<p>Move or drag to aim the beam.<br>Auto-fire assists. Use flares to push foes back.</p><div id="links" data-arcade></div></div></section>
+<header id="hud" hidden><div><small>Night</small><span id="night"></span></div><div><small>Tower</small><span id="hp"></span></div><div><small>Score</small><span id="score"></span></div></header>
+<div id="meter"></div><div id="hint"></div>
+<button id="flare" hidden>Flare</button>
+<div id="tools"><button id="sound" aria-label="Toggle sound"></button><button id="pause" aria-label="Pause" hidden>❚❚</button></div>
+<section id="panel" hidden><div id="content"></div></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),
+ sky=document.createElement('canvas'),g=sky.getContext('2d'),tau=2*Math.PI,{sin,cos,hypot}=Math;
+let w,h,X,Y,S,t=0,state='home',wave,hp,points,angle,clock,queue,foes,fx,levels,cool,shot,orbit,keys={},audio,on=true;
+const daily=Arcade.daily;
+$('mode').textContent=daily?'✦  Daily watch  ✦':'✦  Lighthouse defense  ✦';
+function soundIcon(){
+ $('sound').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9H7L12 5V19L7 15H3Z"/><path d="'+(on?'M15 9Q18 12 15 15M18 6Q24 12 18 18':'M16 9L22 15M22 9L16 15')+'"/></svg>';
+ $('sound').setAttribute('aria-pressed',on);
+}
+function tone(f,d=.09,end=f/2){
+ if(!on||!audio)return;
+ const o=audio.createOscillator(),a=audio.createGain(),s=audio.currentTime;
+ o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(end,s+d);
+ a.gain.value=.055;a.gain.exponentialRampToValueAtTime(.0001,s+d);
+ o.connect(a).connect(audio.destination);o.start();o.stop(s+d)
+}
+function enable(){try{audio??=new AudioContext();audio.resume()}catch{}}
+$('sound').onclick=()=>{on=!on;soundIcon();enable();tone(640)};
+soundIcon();
+function dot(ctx,x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()}
+function glow(ctx,x,y,r,col){let b=ctx.createRadialGradient(x,y,0,x,y,r);b.addColorStop(0,col);b.addColorStop(1,col.slice(0,7)+'00');dot(ctx,x,y,r,b)}
+function poly(ctx,col,...p){ctx.fillStyle=col;ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();ctx.fill()}
+function rect(x,y,a,b,col){c.fillStyle=col;c.fillRect(x,y,a,b)}
+function resize(){
+ w=innerWidth;h=innerHeight;X=w/2;Y=h*.5;S=Math.min(w,Math.max(h*.7,h-102))/660;
+ const d=Math.min(devicePixelRatio,2);
+ canvas.width=w*d;canvas.height=h*d;c.setTransform(d,0,0,d,0,0);
+ sky.width=w;sky.height=h;
+ let seed=51,rand=()=> (seed=seed*16807%2147483647)/2147483647;
+ const sea=h*.56,b=g.createLinearGradient(0,0,0,h);
+ ['#050d23','#122b53','#405587','#ffa87c','#22567b','#0b2849','#040c1f'].forEach((v,i)=>b.addColorStop([0,.3,.47,.56,.561,.7,1][i],v));
+ g.fillStyle=b;g.fillRect(0,0,w,h);
+ for(let i=0;i<w*h/1600;i++){
+ let x=rand()*w,y=rand()*sea*.87;dot(g,x,y,rand()*1.25,'#e1f9ff99');
+ if(i%27===0){glow(g,x,y,8,'#7bdcffaa');g.fillStyle='#fff';g.fillRect(x-3,y,7,1);g.fillRect(x,y-3,1,7)}
+ }
+ const m=w*.19,r=Math.min(w,h)*.045;
+ glow(g,m,h*.397,r*4,'#ffca8e77');dot(g,m,h*.397,r,'#fff0be');
+ for(let i=0;i<65;i++){let x=rand()*w,y=sea-rand()*h*.18;g.fillStyle='#ffc8b21c';g.fillRect(x,y,rand()*w*.2,rand()*4)}
+ for(let j=0;j<3;j++){
+ let col=['#484875','#253862','#0b203d'][j],a=rand()*8;
+ for(let x=0;x<w;x+=3){
+ a=a*.83+rand()*8-4;
+ let z=Math.abs(x-X)/X;
+ let y=sea-h*(.01+z*(.14-j*.036+.025*sin(x/35+j*8)+.015*cos(x/14)))+a+j*5;
+ g.fillStyle=col;g.fillRect(x,y,3,sea+13-y);
+ if(j===2&&rand()<.32&&z>.36)poly(g,col,x-4,y+3,x,y-rand()*24,x+5,y+3)
+ }}
+ for(let i=0;i<w*2;i++){
+ let y=rand()**2*h*.44,x=rand()*w;
+ g.fillStyle=Math.abs(x-m)<rand()*(r+y*.6)?'#fabc8977':'#78c7f32b';
+ g.fillRect(x,sea+y,rand()*(6+y*.14),1+rand()*1.6)
+ }
+}
+onresize=resize;resize();
+function tower(){
+ const p=(...v)=>poly(c,...v);
+ for(let j=0;j<3;j++){c.strokeStyle='#82e6ff66';c.beginPath();c.ellipse(0,108+j*6,94+j*19+sin(t+j)*9,10+j*3,0,0,tau);c.stroke()}
+ p('#08142b',-107,110,-79,88,-60,86,-44,65,23,61,65,80,87,99,108,111,20,120);
+ p('#304464',-96,104,-77,88,-58,87,-48,78,-64,98);
+ p('#263454',-45,84,-31,66,9,65,-4,74,-26,75,-58,107);
+ p('#182b48',44,80,65,81,86,103,63,96);
+ p('#ffe1a9',-15,10,15,10,24,81,-24,81);
+ p('#c34238',-17,29,17,29,20,48,-20,48);
+ p('#241b3a66',2,11,15,11,24,81,5,81);
+ p('#12163088',9,11,15,11,24,81,15,81);
+ rect(-5,65,10,16,'#271f32');rect(-3,68,5,12,'#ffae46');rect(-4,34,6,9,'#331d29');rect(-3,35,4,6,'#ffcb70');
+ rect(-24,10,48,5,'#10182c');rect(-24,2,48,1,'#19172c');
+ for(let i=-24;i<=24;i+=6)rect(i,2,1,10,'#171527');
+ rect(-14,-11,28,21,'#ffbe4c');for(let i of [-15,-6,5,13])rect(i,-11,2,21,'#3a2133');
+ p('#231831',-20,-11,0,-26,20,-11);p('#db5c3c',-18,-12,0,-26,3,-12);
+ rect(-1,-35,2,11,'#13182b');dot(c,0,-35,2,'#ffcf72');
+ glow(c,0,0,65,'#ffaf2aca');glow(c,0,0,24,'#fff96d');dot(c,0,0,7,'#ffffde')
+}
+const upgrades=[
+ ['✧','Fresnel lens','Widen the beam by 40%.',3],
+ ['☀','White heat','Add 22 damage per second to the beam.',4],
+ ['ϟ','Chain lightning','Each shot arcs to one more nearby foe.',3],
+ ['✹','Blast shells','Shots deal 6 extra damage in a small radius.',3],
+ ['❄','Cold front','Slow enemy movement by 14%.',3],
+ ['◉','Fire orbit','Add a circling fireball that burns nearby foes.',4],
+ ['✚','Stonework','Repair 35 health, up to 100%.',10],
+ ['◆','Quick fuse','Fire automatic shots 20% faster.',4],
+ ['†','Blood pact','Trade 15 health for 45% more damage.',2]
+];
+function begin(){
+ enable();wave=0;hp=100;points=0;angle=-Math.PI/2;levels=upgrades.map(()=>0);
+ $('home').hidden=true;Arcade.start();next()
+}
+function next(){
+ wave++;clock=shot=cool=orbit=0;foes=[];fx=[];queue=[];
+ const random=Arcade.rng('night'+wave),n=12+wave*4;
+ let heading=random()*tau;
+ for(let i=0;i<n;i++){
+ if(i%3===0)heading+=1.2+random()*3.9;
+ const a=heading+random()*.54,roll=random(),kind=wave>=3&&roll<.17?'brute':wave>=2&&roll<.44?'dart':'shade';
+ queue.push({at:i*19/n,a,kind})
+ }
+ if(wave%5===0)queue.splice(0,0,{at:0,a:heading,kind:'leviathan'});
+ resume();tone(300,.4,600)
+}
+function spawn({a,kind}){
+ const big=kind==='leviathan',heavy=kind==='brute',fast=kind==='dart';
+ const max=big?wave*61:(10+wave*2.6)*(heavy?2.5:fast?.68:1);
+ foes.push({a,kind,max,life:max,r:big?29:heavy?17:fast?9:12,d:294,
+ speed:big?10:(21+wave*1.65)*(fast?1.65:heavy?.72:1),
+ hit:big?100:heavy?18:fast?7:10,x:294*cos(a),y:294*sin(a),lit:0})
+}
+function damage(e,v){
+ if(e.life<=0)return;
+ e.life-=v*(1+.45*levels[8]);e.lit=.07;
+ if(e.life<=0){
+ points+=e.hit*10;
+ fx.push({x:e.x,y:e.y,age:0,type:'burst',size:e.r*2});
+ tone(390+Math.random()*100,.07,110)
+ }
+}
+function fire(){
+ let target=foes.filter(e=>e.life>0).sort((a,b)=>a.d-b.d)[0];
+ if(!target)return;
+ shot=1.25/1.2**levels[7];
+ let prev={x:0,y:0},seen=[];
+ for(let i=0;target&&i<=levels[2];i++){
+ const {x,y}=target;
+ fx.push({type:i?'arc':'shot',x,y,prev,age:0});
+ damage(target,i?9:10);
+ if(!i&&levels[3]){
+ fx.push({type:'ring',x,y,size:62,age:0});
+ for(const f of foes)if(hypot(f.x-x,f.y-y)<62)damage(f,6*levels[3])
+ }
+ seen.push(target);prev={x,y};
+ target=foes.find(f=>f.life>0&&!seen.includes(f)&&hypot(f.x-x,f.y-y)<145)
+ }
+}
+function flare(){
+ if(state!=='run'||cool>0)return;
+ cool=14;tone(160,.45,35);
+ fx.push({type:'ring',x:0,y:0,size:330,age:0});
+ for(const e of foes){damage(e,19);e.d=Math.min(294,e.d+42)}
+}
+const width=()=>.19*(1+.4*levels[0]);
+function update(dt){
+ clock+=dt;orbit+=dt*2.8;cool=Math.max(0,cool-dt);shot-=dt;
+ angle+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*3.7;
+ while(queue.length&&clock>=queue[0].at)spawn(queue.shift());
+ fx=fx.filter(f=>(f.age+=dt)<.32);
+ for(const e of foes){
+ if(e.life<=0)continue;
+ e.d-=dt*e.speed*(1-.14*levels[4]);e.x=cos(e.a)*e.d;e.y=sin(e.a)*e.d;e.lit-=dt;
+ if(cos(e.a-angle)>cos(width()+e.r/e.d*.65))damage(e,(54+levels[1]*22)*dt);
+ for(let i=0;i<levels[5];i++){
+ let a=orbit+i*tau/levels[5];
+ if(hypot(e.x-102*cos(a),e.y-102*sin(a))<e.r+22)damage(e,155*dt)
+ }
+ if(e.life>0&&e.d<32+e.r){hp=Math.max(0,hp-e.hit);e.life=0;tone(125,.24,32);fx.push({type:'hurt',age:0})}
+ }
+ if(shot<=0)fire();
+ foes=foes.filter(e=>e.life>0);
+ $('night').textContent=wave+' / 10';$('hp').textContent=hp+'%';$('hp').style.color=hp<35?'#ff786e':'#ffdb8b';
+ $('score').textContent=points.toLocaleString();
+ $('flare').disabled=cool>0;$('flare').textContent=cool>0?'Flare · '+Math.ceil(cool)+'s':'✦  Flare ready';
+ $('meter').style.width=Math.min(100,100*clock/19)+'%';
+ $('hint').textContent=clock<3?(wave%5===0?'Leviathan approaching':wave===1?'Sweep the shadows with your light':'Night '+wave):'';
+ if(!hp)finish(false);
+ else if(!queue.length&&!foes.length){points+=hp*2+Math.max(0,Math.floor((35-clock)*20));wave===10?finish(true):choose()}
+}
+function panel(type,label,title,text,controls){
+ state=type;keys={};$('hint').textContent='';$('panel').hidden=false;$('pause').hidden=$('flare').hidden=true;
+ $('content').innerHTML='<span class="label">'+label+'</span><h2>'+title+'</h2><p>'+text+'</p>'+controls
+}
+function choose(){
+ Arcade.pause(true);tone(660,.45,880);
+ let options=upgrades.map((u,i)=>i).filter(i=>levels[i]<upgrades[i][3]&&(i!==8||hp>15)&&(i!==6||hp<100));
+ const rand=Arcade.rng('upgrade'+wave);
+ let html='';
+ for(let j=0;j<3;j++){
+ const i=options.splice(Math.floor(rand()*options.length),1)[0],u=upgrades[i];
+ html+='<button class="card" data-id="'+i+'"><i>'+u[0]+'</i><b>'+u[1]+'</b>'+u[2]+'</button>'
+ }
+ panel('pick','Night '+wave+' survived','Choose an upgrade',hp+'% tower health · '+points.toLocaleString()+' points','<div id="choices">'+html+'</div>');
+ document.querySelectorAll('.card').forEach(b=>b.onclick=()=>{
+ const i=+b.dataset.id;levels[i]++;if(i===6)hp=Math.min(100,hp+35);if(i===8)hp-=15;
+ Arcade.pause(false);next()
+ })
+}
+function finish(win){
+ Arcade.end(points,win?'victory':'destroyed',{night:wave});
+ let best=points;
+ if(!daily)try{best=Math.max(points,Number(localStorage.getItem('last-light-best'))||0);localStorage.setItem('last-light-best',best)}catch{}
+ else best=Arcade.record(3).today??points;
+ panel('over',win?'Ten nights survived':'Night '+wave,win?'Daybreak':'The light went out',points.toLocaleString()+' points · '+(daily?'Daily best ':'Best ')+best.toLocaleString(),
+ '<button id="again" class="primary">Play again</button><p></p>'+Arcade.links(true));
+ $('again').onclick=begin;tone(win?380:200,.7,win?900:44)
+}
+function resume(){
+ state='run';$('hud').hidden=$('flare').hidden=$('pause').hidden=false;$('panel').hidden=true;
+ Arcade.pause(false)
+}
+function pause(){
+ if(state!=='run')return;
+ Arcade.pause(true);
+ panel('pause','Night '+wave,'Watch paused','Aim with your pointer, drag, or use ← and →.<br>Tap Flare or press Space to push shadows back.<br>Defeat the leviathans on nights 5 and 10.','<button class="primary" id="resume">Resume</button>');
+ $('resume').onclick=resume
+}
+$('play').onclick=begin;$('pause').onclick=pause;$('flare').onclick=flare;
+function aim(e){
+ if(state==='run'&&hypot(e.clientX-X,e.clientY-Y)>5)angle=Math.atan2(e.clientY-Y,e.clientX-X)
+}
+canvas.onpointermove=aim;canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);aim(e)};
+onkeydown=e=>{
+ if(e.key==='Escape'&&!e.repeat){state==='pause'?resume():pause()}
+ if(state!=='run')return;
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)flare()}
+ if(e.key.startsWith('Arrow')){keys[e.key]=1;e.preventDefault()}
+};
+onkeyup=e=>delete keys[e.key];onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()};
+function monster(e){
+ c.save();c.translate(e.x,e.y);c.rotate(e.a+Math.PI/2);
+ const col=e.kind==='leviathan'?'#f25aff':e.kind==='dart'?'#59f6ff':e.kind==='brute'?'#ff7748':'#ff497b',r=e.r;
+ glow(c,0,0,r*2.3,col+'90');
+ for(let i=-1;i<=1;i++)poly(c,'#070b20',i*r*.6-4,0,i*r*.8+sin(t*6+i)*4,-r*(2.2-Math.abs(i)*.5),i*r*.6+4,0);
+ dot(c,0,0,r,e.lit>0?'#74395b':'#06091a');c.strokeStyle=col;c.lineWidth=1.4;c.stroke();
+ for(let i of [-1,1])dot(c,i*r*.33,r*.18,r*.17,'#ffffde');
+ if(e.r>14){rect(-r,-r-6,r*2,3,'#101127');rect(-r,-r-6,r*2*e.life/e.max,3,col)}
+ c.restore()
+}
+function draw(){
+ c.drawImage(sky,0,0);
+ for(let i=0;i<90;i++)rect((i*137.7+8*t)%w,h*(.59+.38*(i%23)/23),8+i%19,1,'rgba(255,212,147,'+(.16+.16*sin(i+t*2))+')');
+ const home=state==='home';
+ if(!home)rect(0,0,w,h,'#020c20a8');
+ c.save();c.translate(X,Y);c.scale(S,S);
+ if(!home){
+ c.strokeStyle='#96dafa45';c.setLineDash([3,8]);c.beginPath();c.arc(0,0,296,0,tau);c.stroke();c.setLineDash([]);
+ }
+ c.save();c.rotate(home?-.21+.17*sin(t*.8):angle);
+ const reach=home?w/S:340,spread=home?.115:width();
+ let b=c.createLinearGradient(0,0,reach,0);
+ b.addColorStop(0,'#fff5baca');b.addColorStop(.75,home?'#ffda794a':'#ffe67970');b.addColorStop(1,'#ffc45300');
+ c.beginPath();c.moveTo(0,0);c.arc(0,0,reach,-spread,spread);c.fillStyle=b;c.fill();c.restore();
+ c.save();if(!home)c.scale(.48,.48);else if(w<h*.78)c.scale(1.35,1.35);tower();c.restore();
+ if(!home){
+ for(const e of foes)monster(e);
+ for(let i=0;i<levels[5];i++){
+ let a=orbit+i*tau/levels[5];
+ for(let j=8;j>=0;j--){let x=102*cos(a-j*.055),y=102*sin(a-j*.055);glow(c,x,y,26-j*2,'#ff6f24cc');dot(c,x,y,9-j,'#ffda78')}
+ }
+ for(const f of fx){
+ const q=f.age/.32;c.globalAlpha=1-q;c.lineWidth=3;
+ if(f.type==='hurt')rect(-w/S,-h/S,2*w/S,2*h/S,'#ff394055');
+ else if(f.type==='burst'){for(let i=0;i<10;i++)dot(c,f.x+cos(i*2.4)*q*f.size,f.y+sin(i*2.4)*q*f.size,3-q*2,'#ffbb64')}
+ else if(f.type==='ring'){c.beginPath();c.arc(f.x,f.y,q*f.size,0,tau);c.strokeStyle='#ffdf82';c.stroke()}
+ else if(q<.5){c.beginPath();c.moveTo(f.prev.x,f.prev.y);c.lineTo(f.x,f.y);c.strokeStyle=f.type==='arc'?'#76fbff':'#fff7be';c.stroke()}
+ }
+ }
+ c.restore()
+}
+let last=performance.now();
+function frame(now){
+ let dt=Math.min(.1,(now-last)/1000);last=now;t+=dt;
+ while(dt>0&&state==='run'){let step=Math.min(dt,1/60);update(step);dt-=step}
+ draw();requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
