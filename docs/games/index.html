@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arcade · Jacob Ferraiolo</title>
-<meta name="description" content="Play Greedy Bubble, One More Orbit and Blind Dive for free. Try three new daily challenges and share your scores.">
+<meta name="description" content="Play Greedy Bubble, One More Orbit, Blind Dive and Last Light for free. Try four new daily challenges and share your scores.">
 <meta name="theme-color" content="#0c0d15">
 <link rel="stylesheet" href="shared.css">
 <script src="arcade.js"></script>
@@ -26,7 +26,7 @@ section p{color:#b5b8c9;margin-top:12px}
 .tabs{display:flex;border-radius:35px;background:#171821;padding:5px;border:1px solid var(--border);gap:3px}
 .tabs button{font-size:14px;border-radius:30px;padding:10px 22px;font-weight:700;white-space:nowrap;color:#c9cad7}
 .tabs button[aria-pressed=true]{background:var(--acid);color:#141710}
-#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
 article{border:1px solid var(--border);border-radius:19px;background:#171822;overflow:hidden;position:relative;transition:transform .2s,border-color .2s}
 article:hover,article:focus-within{border-color:var(--accent);transform:translateY(-3px)}
 .art{display:block;width:100%;background:#11132e;aspect-ratio:360/218}
@@ -59,7 +59,7 @@ footer{font-size:13px;padding:24px 0 34px;flex-wrap:wrap}
 </head>
 <body><main>
 <header><a class="brand" href="/"><span class="mark">JF</span> Jacob Ferraiolo</a><nav><a href="/blog/">Blog</a><a href="/projects/">Projects</a></nav></header>
-<section><div><h1>Arcade<i>.</i></h1><p id="intro">Three quick games. How far can you get?</p></div>
+<section><div><h1>Arcade<i>.</i></h1><p id="intro">Four quick games. How far can you get?</p></div>
 <div class="tabs" role="group" aria-label="Game mode"><button id="classic" aria-pressed="true">Classic</button><button id="daily" aria-pressed="false">Daily challenge</button></div></section>
 <noscript>Enable JavaScript to play these browser games.</noscript>
 <div id="grid"></div>
@@ -75,11 +75,12 @@ const $=id=>document.getElementById(id);
 const copy=[
  ['Precision','Grow gold bubbles between moving spikes. Cover half the board before time runs out.','Face today’s spike pattern with 12 bubbles and three hearts.'],
  ['Orbital arcade','Launch between planets and race a supernova. Risk the smaller ring for double points.','Take today’s route through the stars. Choose upgrades every five jumps.'],
- ['Survival','Steer through the dark. Every sonar ping reveals the trench and wakes its predators.','Explore today’s trench. Stay in the dark to build your score multiplier.']
+ ['Survival','Steer through the dark. Every sonar ping reveals the trench and wakes its predators.','Explore today’s trench. Stay in the dark to build your score multiplier.'],
+ ['Tower defense','Aim the lighthouse beam, combine upgrades and hold back the deep for ten nights.', 'Survive today’s waves and compare scores with friends.']
 ];
 function render(){
  $('classic').setAttribute('aria-pressed',!daily);$('daily').setAttribute('aria-pressed',daily);
- $('intro').textContent=daily?'A fresh layout for each game, every day. Retry as often as you like.':'Three quick games. How far can you get?';
+ $('intro').textContent=daily?'A fresh layout for each game, every day. Retry as often as you like.':'Four quick games. How far can you get?';
  let count=0;
  $('grid').innerHTML=Arcade.games.map(([slug,title,color],n)=>{
  let rec=Arcade.record(n),score=daily?rec.today:rec.best;
@@ -88,8 +89,8 @@ function render(){
  return '<article style="--accent:'+color+'">'+covers[n]+'<div class="details"><div class="eyebrow">'+copy[n][0]+'</div><h2>'+title+'</h2><p>'+copy[n][daily?2:1]+'</p><div class="line"><div><label>'+(daily?'Today’s best':n===2?'Endless best':'Personal best')+'</label><strong>'+(score===null?'Not played':score.toLocaleString())+'</strong></div><a class="play" data-target="'+slug+'" aria-label="Play '+title+(daily?' daily':'')+'" href="'+url+'">Play '+(daily?'daily ':'')+' ▶</a></div></div></article>';
  }).join('');
  $('day').textContent='Daily challenge · '+new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
- $('progress').textContent=count+' / 3 played';
- $('try').hidden=daily;$('try').textContent=count===3?'View daily →':count?'Continue daily →':'Play daily →';
+ $('progress').textContent=count+' / '+Arcade.games.length+' played';
+ $('try').hidden=daily;$('try').textContent=count===Arcade.games.length?'View daily →':count?'Continue daily →':'Play daily →';
  document.querySelector('[data-copy]').hidden=!count;
 }
 function pick(v){daily=v;history.replaceState(null,'',location.pathname+(v?'#daily':''));render();Arcade.track('arcade_mode',{game_mode:v?'daily':'classic'})}
