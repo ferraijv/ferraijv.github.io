@@ -118,7 +118,7 @@
     run=null;
     track('run_end',data);
     if(cause==='abandoned')return;
-    last={day,mode,score};
+    last={day,mode,score,progress:extra.level??extra.depth_m??extra.routed};
     if(mode==='daily'){
       track('daily_complete',data);
       const key='jf-daily-'+slug,old=parse(key);
@@ -132,12 +132,107 @@
     const nativeDaily=n===2?parse('blind_dive_daily_score_'+date()):n===3?parse('switchyard_v2_daily_score_'+date()):null;
     return {best:best||0,today:nativeDaily??today};
   }
+  const arcadeAPI='https://khzvcehablbypvmedefz.supabase.co/rest/v1/rpc/'
+  const publishable='sb_publishable_F76Lt3oHoE8Qz9lYezqvXg_yvsDOxsd'
+  async function rpc(method,data){
+    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000)
+    try{
+      const res=await fetch(arcadeAPI+method,{
+        method:'POST',headers:{apikey:publishable,'Content-Type':'application/json'},
+        body:JSON.stringify(data),signal:abort.signal,cache:'no-store'
+      })
+      if(!res.ok)throw Error('Leaderboard unavailable')
+      return await res.json()
+    }finally{clearTimeout(timer)}
+  }
+  let temporaryId;
+  function browserId(){
+    const key='orbit.player.v1',saved=get(key);
+    if(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(saved))return saved;
+    temporaryId??=crypto.randomUUID();
+    put(key,temporaryId);
+    return temporaryId;
+  }
+  function leaderboardButton(result){
+    if(!['blind-dive','greedy-bubble','switchyard'].includes(slug))return '';
+    const label=result&&last?.score>0?'Top 10 · Post score':'Top 10';
+    return '<button type="button" data-board="'+(result?'result':'menu')+'" style="color:'+games[i][2]+'">🏆 '+label+'</button>';
+  }
+  async function openBoard(result){
+    const entry=result?last:null;
+    const pop=document.createElement('dialog');
+    pop.id='jf-board';pop.className='no-steer';pop.setAttribute('aria-label',games[i][1]+' leaderboard');
+    pop.style.setProperty('--rank-color',games[i][2]);
+    pop.innerHTML=`<style>
+      #jf-board{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(92vw,375px);max-height:91dvh;padding:22px;border:1px solid #405478;border-radius:20px;overflow:auto;background:linear-gradient(145deg,#182642,#080f21);color:#f5faff;touch-action:pan-y;text-align:left;font:15px/1.45 system-ui;letter-spacing:normal;text-transform:none}
+      #jf-board::backdrop{background:#020613d6}
+      #jf-board *{box-sizing:border-box;touch-action:pan-y;pointer-events:auto}
+      #jf-board div{font:bold 23px system-ui}
+      #jf-board small{color:var(--rank-color);font:bold 11px system-ui;letter-spacing:2px}
+      #jf-board button{position:static;cursor:pointer;color:#081425;background:var(--rank-color);font:700 14px system-ui;min-width:0;width:auto;margin:0;padding:10px 13px;border:0;border-radius:12px;height:42px;box-shadow:none;text-transform:none;letter-spacing:normal;touch-action:manipulation}
+      #jf-board button:first-of-type[data-back]{float:right;background:#ffffff16;color:white}
+      #jf-board p{font:14px/1.45 system-ui;color:#d1e0fa;margin:12px 0}
+      #jf-board form{display:flex;gap:6px}
+      #jf-board form[hidden]{display:none}
+      #jf-board input{font:16px system-ui;min-width:0;width:0;flex:1;user-select:text;-webkit-user-select:text;background:#080f21;color:white;border:1px solid #697ea3;padding:9px;border-radius:10px}
+      #jf-board ol{padding:0;margin:12px 0 0;list-style:none}
+      #jf-board li{display:flex;justify-content:space-between;border-top:1px solid #ffffff19;padding:7px 3px;font:600 14px system-ui;font-variant-numeric:tabular-nums}
+      #jf-board li:first-child{color:#ffdc75}
+      #jf-board li.mine{color:var(--rank-color)}
+    </style><button data-back autofocus>Back</button><small>GLOBAL TOP 10</small>
+    <div></div><p>All modes · Best per browser</p><p role="status">Loading scores…</p>
+    <form hidden><input aria-label="Public nickname" placeholder="Nickname" maxlength="16" required pattern="[A-Za-z0-9_]{1,16}" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Post score</button></form><ol></ol>`;
+    const el=s=>pop.querySelector(s),msg=el('[role=status]'),form=el('form'),input=el('input'),post=el('form button');
+    el('div').textContent=games[i][1];
+    el('[data-back]').onclick=()=>pop.close();
+    pop.onclose=()=>pop.remove();
+    document.body.append(pop);pop.showModal();
+    const top=()=>rpc('arcade_top',{p_game:slug});
+    function draw(rows,own){
+      el('ol').replaceChildren(...rows.map(({nickname,points},k)=>{
+        const row=document.createElement('li'),score=document.createElement('span');
+        row.textContent=(k+1)+'.  '+nickname;
+        score.textContent=points.toLocaleString();
+        row.append(score);
+        if(own===nickname&&points===entry?.score)row.className='mine';
+        return row;
+      }));
+    }
+    try{
+      const rows=await top();
+      if(!pop.open)return;
+      draw(rows);
+      if(!entry?.score||entry.posted||rows.length>=10&&entry.score<=rows[9].points){
+        msg.textContent=entry?.posted?'Score posted.':!rows.length?'No scores yet. Be the first!':entry&&rows.length>=10?'Beat '+rows[9]?.points.toLocaleString()+' to enter the top 10.':'';
+        return;
+      }
+      msg.textContent=entry.score.toLocaleString()+' points · Choose a public nickname using letters, numbers or _.';
+      input.value=get('orbit.nickname')||'';
+      form.hidden=false;
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(post.disabled||entry.posting)return;
+        const name=input.value;
+        entry.posting=post.disabled=true;
+        msg.textContent='Posting…';
+        try{
+          const accepted=await rpc('arcade_submit',{p_game:slug,p_player:browserId(),p_name:name,p_points:entry.score,p_progress:entry.progress});
+          if(accepted){entry.posted=true;put('orbit.nickname',name)}
+          form.hidden=true;
+          msg.textContent=accepted?'Score posted!':'Only your best qualifying score counts.';
+          if(pop.open)draw(await top(),accepted?name:null);
+        }catch{
+          if(!form.hidden)msg.textContent='Could not confirm the score. Try again.';
+        }finally{entry.posting=post.disabled=false}
+      };
+    }catch{msg.textContent='Scores unavailable. You can still play.'}
+  }
   function links(result=false){
     let n=(i+1+Math.max(number-1,0)%(games.length-1))%games.length;
     if(result&&last&&!last.shown){last.shown=true;track('recommendation_view',{target_game:games[n][0],game_mode:last.mode})}
     const url=base+games[n][0]+'/?from='+slug+(last?.mode==='daily'?'&daily=1':n>=2?'&mode=endless':'');
     return '<div class="jf-links no-steer"><a href="/games/?from='+slug+((result?last?.mode==='daily':daily)?'#daily':'')+'">← Arcade</a>'+
-      (result?'<button type="button" data-copy>Copy score</button><a style="color:'+games[n][2]+'" href="'+url+'" data-target="'+games[n][0]+'">Try '+games[n][1]+' →</a>':
+      leaderboardButton(result)+(result?'<button type="button" data-copy>Copy score</button><a style="color:'+games[n][2]+'" href="'+url+'" data-target="'+games[n][0]+'">Try '+games[n][1]+' →</a>':
       (i>=2?'':'<a href="'+page+(daily?'':'?daily=1')+'">'+(daily?'Daily · Switch to classic':'Play daily')+'</a>')+'<button type="button" data-privacy>Analytics · '+(allow?'On':'Off')+'</button>')+'</div>';
   }
   function summary(){
@@ -147,6 +242,7 @@
   }
   document.addEventListener('click',async e=>{
     let el=e.target.closest('a,button');if(!el)return;
+    if(el.hasAttribute('data-board'))openBoard(el.dataset.board==='result');
     if(el.hasAttribute('data-privacy'))privacy();
     if(el.dataset.choice)consent(el.dataset.choice==='yes');
     if(el.dataset.target)track(i<0?'arcade_select':'cross_game_click',{target_game:el.dataset.target,game_mode:el.href.includes('daily=1')?'daily':'classic'});
@@ -159,7 +255,7 @@
     }
   });
   window.addEventListener('keydown',e=>{
-    if(document.querySelector('#jf-options[open]')||e.target.closest?.('.jf-links'))e.stopImmediatePropagation();
+    if(document.querySelector('#jf-options[open],#jf-board[open]')||e.target.closest?.('.jf-links'))e.stopImmediatePropagation();
   },true);
   window.Arcade={games,date,track,seed,rng,start,end,pause,links,record,daily,privacy,
     get allowed(){return allow},get playing(){return !!run}};
