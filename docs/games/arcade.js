@@ -10,7 +10,6 @@
   const i = games.findIndex(g => g[0] === slug);
   const base = '/games/';
   const params = new URLSearchParams(location.search);
-  const daily = params.get('daily') === '1';
   const date = () => {
     const d = new Date();
     return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -78,17 +77,8 @@
     }
     p.showModal();
   }
-  function seed(key){
-    let v=2166136261;
-    for(const c of slug+(run?.day??date())+key)v=Math.imul(v^c.charCodeAt(0),16777619);
-    return v>>>0;
-  }
-  function rng(key){
-    if(!daily)return Math.random;
-    let v=seed(key);
-    return ()=>{v=(Math.imul(1664525,v)+1013904223)>>>0;return v/4294967296};
-  }
-  function start(mode=daily?'daily':'classic'){
+  function start(){
+    const mode='classic';
     if(run)end(0,'abandoned');
     document.getElementById('jf-submit')?.remove();
     last=null;
@@ -100,12 +90,11 @@
         put(log+slug,JSON.stringify({first:past?.first??now,last:now}));
       }
     }
-    run={mode,day,start:performance.now(),paused:0};
+    run={mode,start:performance.now(),paused:0};
     const data={run_number:++number,game_mode:mode};
     track('game_start',data);
     if(number>1)track('retry',data);
     if(number===1&&source!=='arcade'&&source!=='direct'&&source!==slug)track('cross_game_start',{...data,from_game:source});
-    if(mode==='daily')track('daily_start',data);
   }
   function pause(stop){
     if(!run)return;
@@ -114,25 +103,17 @@
   }
   function end(score,cause,extra={}){
     if(!run)return;
-    const {mode,day,start,paused}=run;
+    const {mode,start,paused}=run;
     const data={score,game_mode:mode,end_reason:cause,run_number:number,duration_ms:Math.round((paused||performance.now())-start),...extra};
     run=null;
     track('run_end',data);
     if(cause==='abandoned')return;
-    last={day,mode,score,progress:extra.level??extra.depth_m??extra.routed};
+    last={mode,score,progress:extra.level??extra.depth_m??extra.routed};
     if(['greedy-bubble','switchyard','blind-dive'].includes(slug))offerScore(last);
-    if(mode==='daily'){
-      track('daily_complete',data);
-      const key='jf-daily-'+slug,old=parse(key);
-      if(old?.day!==day||score>old.score)put(key,JSON.stringify({day,score}));
-    }
   }
   function record(n){
-    const key=games[n][0],d=parse('jf-daily-'+key);
-    const today=d?.day===date()?d.score:null;
     const best=[parse('greedy-bubble-v2')?.best,parse('omoBranchBest'),parse('blind_dive_endless_score'),parse('switchyard_v2_endless_score')][n];
-    const nativeDaily=n===2?parse('blind_dive_daily_score_'+date()):n===3?parse('switchyard_v2_daily_score_'+date()):null;
-    return {best:best||0,today:nativeDaily??today};
+    return {best:best||0};
   }
   const arcadeAPI='https://khzvcehablbypvmedefz.supabase.co/rest/v1/rpc/'
   const publishable='sb_publishable_F76Lt3oHoE8Qz9lYezqvXg_yvsDOxsd'
@@ -252,7 +233,7 @@
       #jf-board li:first-child{color:#ffdc75}
       #jf-board li.mine{color:var(--rank-color)}
     </style><button data-back autofocus>Back</button><small>GLOBAL TOP 10</small>
-    <div></div><p>All modes · Best per browser</p><p role="status">Loading scores…</p>
+    <div></div><p>Best score per browser</p><p role="status">Loading scores…</p>
     <ol></ol>`;
     const el=s=>pop.querySelector(s),msg=el('[role=status]');
     el('div').textContent=games[i][1];
@@ -281,22 +262,21 @@
     if(!result&&slug==='greedy-bubble')document.getElementById('jf-submit')?.remove();
     let n=(i+1+Math.max(number-1,0)%(games.length-1))%games.length;
     if(result&&last&&!last.shown){last.shown=true;track('recommendation_view',{target_game:games[n][0],game_mode:last.mode})}
-    const url=base+games[n][0]+'/?from='+slug+(last?.mode==='daily'?'&daily=1':n>=2?'&mode=endless':'');
-    return '<div class="jf-links no-steer"><a href="/games/?from='+slug+((result?last?.mode==='daily':daily)?'#daily':'')+'">← Arcade</a>'+
+    const url=base+games[n][0]+'/?from='+slug;
+    return '<div class="jf-links no-steer"><a href="/games/?from='+slug+'">← Arcade</a>'+
       leaderboardButton(result)+(result?'<button type="button" data-copy>Copy score</button><a style="color:'+games[n][2]+'" href="'+url+'" data-target="'+games[n][0]+'">Try '+games[n][1]+' →</a>':
-      (i>=2?'':'<a href="'+page+(daily?'':'?daily=1')+'">'+(daily?'Daily · Switch to classic':'Play daily')+'</a>')+'<button type="button" data-privacy>Analytics · '+(allow?'On':'Off')+'</button>')+'</div>';
+      '<button type="button" data-privacy>Analytics · '+(allow?'On':'Off')+'</button>')+'</div>';
   }
   function summary(){
-    if(i<0)return 'JF Arcade · '+date()+'\n'+games.map(([k,name],j)=>name+' · '+(record(j).today?.toLocaleString()??'—')).join('\n')+'\n'+location.origin+base+'#daily';
     if(!last)return '';
-    return games[i][1]+(last.mode==='daily'?' · Daily '+last.day:'')+' · '+last.score.toLocaleString()+' points\n'+location.origin+page+(last.mode==='daily'?'?daily=1':i>=2?'?mode=endless':'');
+    return games[i][1]+' · '+last.score.toLocaleString()+' points\n'+location.origin+page;
   }
   document.addEventListener('click',async e=>{
     let el=e.target.closest('a,button');if(!el)return;
     if(el.hasAttribute('data-board'))openBoard(el.dataset.board==='result');
     if(el.hasAttribute('data-privacy'))privacy();
     if(el.dataset.choice)consent(el.dataset.choice==='yes');
-    if(el.dataset.target)track(i<0?'arcade_select':'cross_game_click',{target_game:el.dataset.target,game_mode:el.href.includes('daily=1')?'daily':'classic'});
+    if(el.dataset.target)track(i<0?'arcade_select':'cross_game_click',{target_game:el.dataset.target,game_mode:'classic'});
     if(el.hasAttribute('data-copy')){
       const msg=summary();if(!msg)return;
       const label=el.textContent;
@@ -308,7 +288,7 @@
   window.addEventListener('keydown',e=>{
     if(document.querySelector('#jf-options[open],#jf-board[open]')||e.target.closest?.('.jf-links,#jf-submit'))e.stopImmediatePropagation();
   },true);
-  window.Arcade={games,date,track,seed,rng,start,end,pause,links,record,daily,privacy,
+  window.Arcade={games,date,track,start,end,pause,links,record,privacy,
     get allowed(){return allow},get playing(){return !!run}};
   document.addEventListener('DOMContentLoaded',()=>{
     document.querySelectorAll('[data-arcade]').forEach(el=>el.innerHTML=links(el.dataset.arcade==='result'));
