@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#02060c" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2302060c'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%232ef2d6' stroke-width='2.5' opacity='0.5'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='13' fill='%230d2638' stroke='%237bf5e4' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='37' r='3.5' fill='%23f6b73c'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="../shared.css"><script src="../arcade.js?v=5dfb248d37"></script>
+  <link rel="stylesheet" href="../shared.css"><script src="../arcade.js?v=997f305e2c"></script>
 <style>.overlay-panel.overlay-panel{justify-content:safe center;touch-action:pan-y}.overlay-panel>*{flex-shrink:0}#dive-more [data-copy]{display:none}.hidden-panel .jf-links{visibility:hidden}</style>
 <title>BLIND DIVE — Abyssal Sonar Arcade</title>
   <style>
@@ -346,47 +346,6 @@
       color: #8ab4b5;
       text-align: center;
       max-width: 300px;
-    }
-
-    .mode-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      width: 100%;
-      max-width: 316px;
-      margin-bottom: 14px;
-    }
-
-    .mode-tab {
-      text-align: left;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(5, 18, 30, 0.84);
-      border: 1px solid rgba(46, 242, 214, 0.2);
-      color: #9cb9bc;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.15s ease;
-    }
-
-    .mode-tab.active {
-      background: rgba(46, 242, 214, 0.15);
-      color: #2ef2d6;
-      border-color: rgba(46, 242, 214, 0.6);
-    }
-
-    .mode-title {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-
-    .mode-sub {
-      font-size: 11px;
-      color: #7fa7a8;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
     }
 
     .rules-box {
@@ -733,17 +692,6 @@
           Steer through the pitch-black trench. Every sonar ping reveals the abyss—and wakes what sleeps inside it.
         </p>
 
-        <div class="mode-grid">
-          <button id="modeDaily" type="button" class="no-steer mode-tab active">
-            <div class="mode-title">Daily Trench</div>
-            <div id="dailyDateLabel" class="mode-sub">Today</div>
-          </button>
-          <button id="modeEndless" type="button" class="no-steer mode-tab">
-            <div class="mode-title">Endless Dive</div>
-            <div class="mode-sub">Fresh trench</div>
-          </button>
-        </div>
-
         <div class="rules-box">
           <div class="rule-row">
             <span class="rule-num">01</span>
@@ -775,7 +723,7 @@
       <section id="gameOverScreen" class="overlay-panel over-layer hidden-panel">
         <div class="over-card">
           <div class="over-top-row">
-            <span id="overModeTag" class="over-mode">DAILY TRENCH</span>
+            <span id="overModeTag" class="over-mode">DIVE LOG</span>
             <span id="overRecordBadge" class="over-badge is-hidden">New Best</span>
           </div>
 
@@ -816,7 +764,7 @@
             </button>
             <div class="over-actions-row">
               <button id="btnShare" type="button" class="no-steer btn-ghost">Copy Log</button>
-              <button id="btnBackTitle" type="button" class="no-steer btn-ghost">Mode / Menu</button>
+              <button id="btnBackTitle" type="button" class="no-steer btn-ghost">Menu</button>
             </div>
             <div id="dive-more" class="no-steer"></div>
           </div>
@@ -858,15 +806,6 @@
         { t: 20.0, mult: 8 },
       ];
 
-      function hashString(str) {
-        let h = 2166136261 >>> 0;
-        for (let i = 0; i < str.length; i++) {
-          h ^= str.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
-        return h >>> 0;
-      }
-
       function mulberry32(seed) {
         let a = seed >>> 0;
         return function () {
@@ -876,14 +815,6 @@
           t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
           return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
-      }
-
-      function getTodayKey() {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
       }
 
       const storage = {
@@ -1159,13 +1090,9 @@
 
       const titleScreen = document.getElementById('titleScreen');
       const gameOverScreen = document.getElementById('gameOverScreen');
-      const modeDailyBtn = document.getElementById('modeDaily');
-      const modeEndlessBtn = document.getElementById('modeEndless');
-      const dailyDateLabel = document.getElementById('dailyDateLabel');
       const recBestScore = document.getElementById('recBestScore');
       const recBestDepth = document.getElementById('recBestDepth');
 
-      const overModeTag = document.getElementById('overModeTag');
       const overRecordBadge = document.getElementById('overRecordBadge');
       const overHeadline = document.getElementById('overHeadline');
       const overCause = document.getElementById('overCause');
@@ -1187,8 +1114,6 @@
 
       const state = {
         mode: 'TITLE',
-        runType: 'DAILY',
-        todayKey: getTodayKey(),
         rng: Math.random,
 
         cameraY: 0,
@@ -1571,22 +1496,18 @@
       }
 
       function updateRecordsUI() {
-        dailyDateLabel.textContent = state.todayKey;
-        const keyBest = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
-        const keyDepth = state.runType === 'DAILY' ? `daily_depth_${state.todayKey}` : 'endless_depth';
+        const keyBest = 'endless_score';
+        const keyDepth = 'endless_depth';
         recBestScore.textContent = storage.get(keyBest, 0).toLocaleString();
         recBestDepth.textContent = `${storage.get(keyDepth, 0)}m`;
       }
 
       function startRun() {
-        state.todayKey=getTodayKey();
-        window.Arcade?.start(state.runType==='DAILY'?'daily':'classic');
+        window.Arcade?.start();
         sound.ensure();
         resizeCanvas();
 
-        const seed = state.runType === 'DAILY'
-          ? hashString('BLIND_DIVE_' + state.todayKey)
-          : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
 
         state.rng = mulberry32(seed);
         state.mode = 'PLAYING';
@@ -1693,8 +1614,8 @@
 
         const finalScore = Math.floor(state.score);
         const finalDepth = Math.floor(state.depth);
-        const keyScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
-        const keyDepth = state.runType === 'DAILY' ? `daily_depth_${state.todayKey}` : 'endless_depth';
+        const keyScore = 'endless_score';
+        const keyDepth = 'endless_depth';
 
         window.Arcade?.end(finalScore,state.deathTitle,{depth_m:finalDepth,pings:state.pingsUsed,relics:state.relicsCollected});
         if(window.Arcade) document.getElementById('dive-more').innerHTML=Arcade.links(true);
@@ -1703,9 +1624,6 @@
         if (finalScore > prevBest) storage.set(keyScore, finalScore);
         if (finalDepth > storage.get(keyDepth, 0)) storage.set(keyDepth, finalDepth);
 
-        overModeTag.textContent = state.runType === 'DAILY'
-          ? `DAILY TRENCH • ${state.todayKey}`
-          : 'ENDLESS DIVE';
         overRecordBadge.classList.toggle('is-hidden', !isRecord);
         overHeadline.textContent = state.deathTitle;
         overCause.textContent = state.causeOfDeath;
@@ -1722,16 +1640,14 @@
       }
 
       function buildShareText() {
-        const header = state.runType === 'DAILY'
-          ? `🌊 BLIND DIVE — Daily ${state.todayKey}`
-          : `🌊 BLIND DIVE — Endless`;
+        const header = `🌊 BLIND DIVE`;
         return [
           header,
           `SCORE: ${Math.floor(state.score).toLocaleString()} | DEPTH: ${Math.floor(state.depth).toLocaleString()}m`,
           `BLIND MAX: ${state.bestBlindTime.toFixed(1)}s (×${state.bestBlindMult}) | PINGS: ${state.pingsUsed}`,
           state.traceEvents.join(''),
           `"${state.causeOfDeath}"`,
-          ...(window.Arcade?[location.origin+location.pathname+(state.runType==="DAILY"?"?daily=1":"?mode=endless")]:[]),
+          ...(window.Arcade?[location.origin + location.pathname]:[]),
         ].join('\n');
       }
 
@@ -2635,20 +2551,11 @@
         if (e.code === 'ArrowDown' || e.code === 'KeyS') input.keys.down = false;
       });
 
-      function setRunType(type) {
-        state.runType = type;
-        modeDailyBtn.classList.toggle('active', type === 'DAILY');
-        modeEndlessBtn.classList.toggle('active', type === 'ENDLESS');
-        updateRecordsUI();
-      }
-
       function syncMuteUI(isMuted) {
         iconSoundOn.classList.toggle('is-hidden', isMuted);
         iconSoundOff.classList.toggle('is-hidden', !isMuted);
       }
 
-      modeDailyBtn.addEventListener('click', () => setRunType('DAILY'));
-      modeEndlessBtn.addEventListener('click', () => setRunType('ENDLESS'));
       btnStart.addEventListener('click', startRun);
       btnRetry.addEventListener('click', startRun);
 
@@ -2705,7 +2612,6 @@
       resizeCanvas();
       initSnow();
       syncMuteUI(sound.muted);
-      if(window.Arcade && new URLSearchParams(location.search).get('mode')==='endless')setRunType('ENDLESS');
       updateRecordsUI();
       requestAnimationFrame(frame);
     })();
