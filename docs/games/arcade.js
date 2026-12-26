@@ -161,35 +161,48 @@
   }
   // Keep the score optional and the replay button available during requests.
   function offerScore(entry){
-    const anchor=document.querySelector(slug==='greedy-bubble'?'#results':'.over-score-box');
+    const anchor=document.querySelector(slug==='greedy-bubble'?'#results h2':'.over-score-box');
     if(!anchor||!entry.score)return;
     const box=document.createElement('div');
     box.id='jf-submit';box.className='no-steer';
-    box.style.setProperty('--ink',games[i][2]);
     box.innerHTML=`<style>
-      #jf-submit{box-sizing:border-box;width:100%;max-width:322px;margin:10px auto 12px;padding:0 2px;text-align:center;letter-spacing:normal;text-transform:none;line-height:1.3}
-      aside #jf-submit{width:92%}
-      #jf-submit [role=status]{display:block;color:var(--ink);font:700 13px/1.35 system-ui;margin:0 0 7px}
-      #jf-submit form{display:flex;align-items:center;gap:6px;margin:0}
+      #jf-submit{box-sizing:border-box;width:100%;max-width:360px;margin:10px auto 13px;padding:12px;border:1px solid #ffce67;border-radius:15px;background:linear-gradient(115deg,#38293b,#141931 75%);box-shadow:0 0 17px #ffc14524,inset 0 1px #fff2;letter-spacing:normal;text-transform:none;line-height:1.25;text-align:left}
+      aside #jf-submit{width:91%}
+      aside:has(#jf-submit) #action{margin-block:2.6cqw}
+      aside:has(#jf-submit) :is(#choices,#audio){display:inline-flex;vertical-align:middle;margin:0}
+      aside:has(#jf-submit) h2{margin-block:1cqw;font-size:8cqw}
+      aside:has(#jf-submit) #detail .row{padding-block:.65cqw}
+      #jf-submit .jf-heading{display:flex;align-items:center;gap:10px;margin:0}
+      #jf-submit .jf-cup{font:28px/1 system-ui;filter:drop-shadow(0 2px 6px #fbaa1544)}
+      #jf-submit [role=status]{display:block;color:#fff5d7;font:800 19px/1.14 system-ui;letter-spacing:-.5px;overflow-wrap:anywhere}
+      #jf-submit .jf-sub{display:block;color:#ffda89;font:700 11px/1.35 system-ui;letter-spacing:1px;margin-top:3px}
+      #jf-submit form{display:flex;gap:8px;margin:11px 0 0}
       #jf-submit form[hidden]{display:none}
-      #jf-submit :is(input,button){box-sizing:border-box;height:44px;margin:0;border-radius:10px;min-width:0;touch-action:manipulation;letter-spacing:normal;text-transform:none;box-shadow:none;pointer-events:auto}
-      #jf-submit input{flex:1;width:0;font:16px system-ui;background:#050d20;color:white;border:1px solid #778ba2;padding:0 9px;user-select:text;-webkit-user-select:text}
-      #jf-submit input::placeholder{color:#afbed0}
-      #jf-submit button{font:800 15px system-ui;background:var(--ink);color:#05122a;cursor:pointer;padding:0 12px;width:auto;border:0}
+      #jf-submit :is(input,button){box-sizing:border-box;height:46px;margin:0;border-radius:10px;min-width:0;touch-action:manipulation;letter-spacing:normal;text-transform:none;pointer-events:auto}
+      #jf-submit input{flex:1;width:0;font:16px system-ui;background:#090f24;color:white;border:1px solid #948aa3;padding:0 10px;user-select:text;-webkit-user-select:text}
+      #jf-submit input::placeholder{color:#c9c7da}
+      #jf-submit button{font:850 16px system-ui;background:linear-gradient(#ffe599,#ffb831);color:#2e1900;cursor:pointer;padding:0 14px;width:auto;border:0;box-shadow:0 3px #bc6b0e}
       #jf-submit button:disabled{opacity:.65}
-      #jf-submit button[data-board]{height:32px;font-size:13px;background:transparent;color:var(--ink);text-decoration:underline}
+      #jf-submit button[data-board]{height:32px;font-size:14px;background:transparent;color:#ffda89;text-decoration:underline;box-shadow:none;margin-top:5px}
+      @media(max-width:360px),(max-height:650px){
+        #jf-submit{padding:9px;margin-block:7px}
+        #jf-submit form{gap:6px;margin-top:8px}
+        #jf-submit button{font-size:14px;padding-inline:9px}
+        #jf-submit [role=status]{font-size:17px}
+        #jf-submit .jf-sub{font-size:10px;letter-spacing:.6px}
+      }
       .over-card:has(#jf-submit) .trace-box{margin-bottom:10px}
       @media(max-height:720px){
         .over-card:has(#jf-submit){padding-block:12px}
         .over-card:has(#jf-submit) :is(.over-score-box,.stats-grid,.trace-box,.over-cause,.over-top){margin-bottom:6px}
         .over-card:has(#jf-submit) :is(.over-score-box,.stat-cell,.trace-box){padding-block:5px}
       }
-    </style><span role="status">🏆 Post to the global top 10</span>
+    </style><div class="jf-heading"><span class="jf-cup" aria-hidden="true">🏆</span><div><span role="status">Post your score</span><span class="jf-sub">GLOBAL TOP 10 · ${entry.score.toLocaleString()} PTS</span></div></div>
     <form><input required maxlength="16" pattern="[A-Za-z0-9_]{1,16}" title="Use letters, numbers or underscores" aria-label="Public nickname" placeholder="Nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Post score</button></form>`;
     anchor.after(box);
     const panel=anchor.closest('aside,.overlay-panel');
     if(panel)panel.scrollTop=0;
-    const form=box.querySelector('form'),input=form.querySelector('input'),btn=form.querySelector('button'),msg=box.querySelector('span');
+    const form=box.querySelector('form'),input=form.querySelector('input'),btn=form.querySelector('button'),msg=box.querySelector('[role=status]');
     input.value=get('orbit.nickname')||'';
     function finish(message){
       form.hidden=true;
