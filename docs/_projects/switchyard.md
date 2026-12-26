@@ -19,4 +19,4 @@ Every rail segment runs on a unified two-beat cadence, so pods depart in musical
 
 As you route trains cleanly, new stations (`Amber`, `Mint`) and side feeders (`West`, `East`) unlock one at a time while each clean dock layers bass, chords, arpeggios, and bells into a live generative groove—and visual beat pulses keep the whole game playable on mute.
 
-Play Daily Schedule for the same seeded timetable each day, or Endless Yard for a fresh run. Play on a phone or computer without installing anything—your browser saves your best scores on this device.
+Each run starts with a fresh timetable. Your browser saves your best score and most trains routed.
