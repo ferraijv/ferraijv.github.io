@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js"></script>
-<style>body #teaser{display:none}#menu-links{position:fixed;width:100%;bottom:4.9%;text-shadow:0 1px 4px black}body #guide{bottom:11.5%}#end-links .jf-links{margin-top:14px}@media(max-height:530px){body #guide{bottom:9%}#menu-links{bottom:0}}</style>
+<style>#menu-links{position:fixed;width:100%;bottom:4.9%;text-shadow:0 1px 4px black}body #guide{bottom:11.5%}#end-links .jf-links{margin-top:14px}@media(max-height:530px){body #guide{bottom:9%}#menu-links{bottom:0}}</style>
 <title>One More Orbit</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -23,20 +23,14 @@ dialog::backdrop{background:#03061588;backdrop-filter:blur(5px)}h2{font-style:it
 @media(max-height:530px){#title{top:7%}header{top:8px;left:2%;right:2%}.stats{gap:10px}b{font-size:16px}button{height:32px;width:32px}#guide{bottom:4%;font-size:12px}#guide strong{margin-bottom:2px}#signal{top:10%;font-size:12px}}
 
 #run{position:fixed;pointer-events:none;bottom:4%;width:100%;text-align:center;text-shadow:0 2px 5px #000;color:#d1e3ff;font:bold 12px Arial;letter-spacing:1px}
-#run span{display:inline-block;color:#ffd979;margin-top:7px;letter-spacing:0}
 #panel{max-height:94dvh;overflow:auto;touch-action:pan-y}
-#panel.pick{width:min(94vw,440px);padding:22px}
-.pick button{height:auto;min-height:70px;text-align:left;display:block;border-radius:14px;background:#203556;border:1px solid #5274a4;color:white;padding:13px 16px;line-height:1.3}
-.pick button:hover,.pick button:focus-visible{border-color:#78faff;background:#234669}
-.pick button span{display:block;font-size:14px;color:#c2d6f2;font-weight:400;margin-top:4px}
-.pick h2{font-size:26px}.pick small{color:#65f2ff;margin-bottom:10px}
-@media(max-height:500px){.pick p{display:none}.pick button{padding:8px;min-height:48px;margin-top:6px}#panel.pick{padding:10px}#run{bottom:1%}}
-@media(max-height:530px){#teaser{display:none}}</style>
+@media(max-height:500px){#run{bottom:1%}}
+</style>
 <canvas id="sky"></canvas>
 <header><div class="stats"><div><small>SCORE</small><b id="points">0000</b></div><div><small>BEST</small><b id="best">0000</b></div></div>
 <button id="sound" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button><button hidden id="pause" aria-label="Pause">Ⅱ</button></header>
 <div id="title">ONE MORE<div>ORBIT</div></div>
-<div id="guide"><strong>HOLD TO ORBIT</strong>Release to launch · Hold again to catch</div><div data-arcade id="menu-links"></div><div id="teaser" style="position:fixed;bottom:5.8%;width:100%;text-align:center;color:#ffda8b;font:bold 11px Arial;letter-spacing:1.3px;pointer-events:none">EXPLORE THE STARS &nbsp; · &nbsp; UPGRADE EVERY 5</div><div id="signal" hidden></div>
+<div id="guide"><strong>HOLD TO ORBIT</strong>Release to launch · Hold again to catch</div><div data-arcade id="menu-links"></div><div id="signal" hidden></div>
 <div id="run" hidden></div><dialog id="panel"><h2></h2><p></p><button id="primary"></button><button id="second">Restart</button><div id="end-links"></div></dialog>
 <script>
 const $=id=>document.getElementById(id),c=$('sky'),g=c.getContext('2d'),pi=Math.PI,tau=2*pi,C=Math.cos,S=Math.sin,R=Math.random
@@ -74,19 +68,9 @@ for(let j=0;j<125;j++){let y=R()*250-125;q.beginPath();q.moveTo(-120,y);q.bezier
 let sh=q.createRadialGradient(-59,-68,10,-43,-58,171);sh.addColorStop(0,'#ffffff35');sh.addColorStop(.43,'#13103300');sh.addColorStop(.83,'#040722c7');sh.addColorStop(.95,'#0a0a32cc');sh.addColorStop(1,p[1]);disk(q,0,0,115,sh);q.restore();q.strokeStyle=p[0];q.lineWidth=2;q.beginPath();q.arc(0,0,113,3.2,5.7);q.stroke();if(i%2)ring(0);return b}
 const worlds=colors.map((_,i)=>planet(i))
 function resize(){let d=Math.min(devicePixelRatio,2);c.width=innerWidth*d;c.height=innerHeight*d;z=Math.min(innerWidth/390,innerHeight/760);W=innerWidth/z;H=innerHeight/z;g.setTransform(z*d,0,0,z*d,0,0);space()}
-let routes,perks,rescue,waiting,bonus,stars,hard,seen=false
+let routes,waiting,bonus,stars,hard,seen=false
 try{seen=localStorage.orbitLearned==='yes'}catch{}
 let tutorial
-const cards=[
-['Event Horizon','Expand the capture radius of future planets by 25%.'],
-['Afterburner','Score 50% more on transfers. Orbit and fly 20% faster.'],
-['Second Chance','Survive one miss, impact or supernova and retry that jump.'],
-['Time Dilation','Slow time by 35% as you approach the next orbit.'],
-['Greed','Double star rewards but shrink capture rings by 15%.'],
-['Star Magnet','Collect stars from twice as far away.'],
-['Cold Front','Slow the supernova by 30%.'],
-['High Stakes','At forks, gold pays 3× and cyan pays half. Solo routes stay at 1×.']]
-const has=i=>perks.includes(i)
 const systems=[
  ['Lyra Reach','#84dcff','Wide rings and a gentle start.'],
  ['Violet Rift','#c99aff','Black holes bend your path. Skim the edge for +250.'],
@@ -97,7 +81,7 @@ function system(){return systems[sector()%systems.length]}
 let hole,skim,turns,broken,nextFork,fragments,shatterTime
 function orbitRate(){
  // Separate angular velocity from linear flight speed. Small orbits get the same aiming time.
- return (1.52+Math.min(0.72,stage*.019))*(has(1)?1.2:1)*Math.min(1,speed/181)
+ return 1.52+Math.min(.72,stage*.019)
 }
 function arcStep(q,d){
  if(hole){
@@ -118,15 +102,14 @@ let gravity=phase===6||(zone===1&&[1,4,8].includes(phase))
 let fragile=(phase===7&&zone!==1)||(zone===2&&[1,3].includes(phase))
 let fork=stage>=nextFork&&!gravity&&!fragile&&!a.fragile
 if(fork)nextFork=stage+2+Math.floor(R()*2)
-routes=stage<2?[{x:stage?-75:80,y:a.y-(stage?225:194),base:70,size:34,id:stage+1,risk:false}]:
-fork?[false,true].map((risk,i)=>({x:(risk?-side:side)*(94+R()*6),y:a.y-gap-R()*8,base:risk?52+R()*4:70+R()*2,size:risk?26:35,id:(stage+1+i*2+zone)%4,risk})):
-[{x:(a.x>0?-1:1)*(30+R()*59),y:a.y-(gravity?275:gap),base:72,size:35,id:(stage+1+zone)%4,risk:false,fragile,gravity}]
+routes=stage<2?[{x:stage?-75:80,y:a.y-(stage?225:194),r:70,size:34,id:stage+1,risk:false}]:
+fork?[false,true].map((risk,i)=>({x:(risk?-side:side)*(94+R()*6),y:a.y-gap-R()*8,r:risk?52+R()*4:70+R()*2,size:risk?26:35,id:(stage+1+i*2+zone)%4,risk})):
+[{x:(a.x>0?-1:1)*(30+R()*59),y:a.y-(gravity?275:gap),r:72,size:35,id:(stage+1+zone)%4,risk:false,fragile,gravity}]
 setRings()
 }
 function setRings(){
 let a=planets[stage]
 for(let b of routes){
-b.r=b.base*(has(0)?1.25:1)*(has(4)?.85:1)
 let x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y),dir=Math.atan2(y,x)+spin*Math.asin(a.r/d)
 let m=(Math.sqrt(d*d-a.r*a.r)+b.r)*.5
 b.star={x:b.x-C(dir)*m,y:b.y-S(dir)*m}
@@ -136,40 +119,18 @@ if(b.gravity){
  hole={x:b.star.x-k*S(dir)*58+C(dir)*shift,y:b.star.y+k*C(dir)*58+S(dir)*shift}
 }
 }}
-function value(b){return routes.length===1?1:b.risk?(has(7)?3:2):(has(7)?.5:1)}
-function vel(){return speed*(has(1)?1.2:1)}
+function value(b){return b.risk?2:1}
 function addPoints(n){score+=n;if(score>best){best=score;try{localStorage.omoBranchBest=best}catch{}}hud()}
-function choose(i){window.Arcade?.track('upgrade_selected',{upgrade:cards[i]?.[0]||'bonus_'+i,transfers:stage});
-if(i===2)rescue=true;else if(i===8)addPoints(2000);else if(i===9)speed=Math.max(155,speed-75);else if(i===10){stars+=10;addPoints(has(4)?3000:1500)}else perks.push(i)
-cam=planets[stage].y;setRings();hud();waiting=true;held=false;pointer=null;mode='orbit';tone(440,.4,1100)
-}
-function draft(){
-window.Arcade?.pause(true);mode='draft';held=false;pointer=null
-const R=window.Arcade?.rng('cards'+stage)??Math.random;let pool=cards.map((_,i)=>i).filter(i=>!has(i)&&(i!==2||!rescue)),list=[]
-while(pool.length&&list.length<3)list.push(pool.splice(Math.floor(R()*pool.length),1)[0])
-let p=$('panel'),restore=p.innerHTML
-p.className='pick'
-p.innerHTML='<small>TRANSFER '+stage+' · '+score+' PTS</small><h2>Choose an upgrade</h2><p>Build your ship for this run.</p>'
-for(let j=8;list.length<3;j++)list.push(j)
-for(let i of list){let [name,desc]=cards[i]||[['Star Cache','Bank 2,000 points now.'],['Retro Thrusters','Reduce your current speed for easier launches.'],['Constellation','Collect 10 bonus stars at their current value.']][i-8]
-let el=document.createElement('button');el.innerHTML=name+'<span>'+desc+'</span>';el.onclick=()=>{p.close();p.className='';p.innerHTML=restore;choose(i)};p.append(el)}
-if(stage%10===0){
-p.querySelector('small').textContent='SYSTEM '+(sector()+1)+' · '+system()[0]
-p.querySelector('small').style.color=system()[1]
-p.querySelector('p').textContent=system()[2]
-}
-p.showModal()
-}
 function place(){let a=planets[stage];ship={x:a.x+C(angle)*a.r,y:a.y+S(angle)*a.r,dir:angle+spin*pi/2}}
 function hud(){
 $('points').textContent=(''+score).padStart(4,'0');$('best').textContent=(''+best).padStart(4,'0')
 $('run').hidden=mode==='ready'||mode==='dead'
-$('run').innerHTML=stage+(stage===1?' TRANSFER':' TRANSFERS')+' &nbsp; · &nbsp; '+(5-stage%5)+' TO UPGRADE &nbsp; · &nbsp; ★ '+stars+'<br><span>'+perks.map(i=>cards[i][0]).concat(rescue?['Second Chance']:[]).join(' · ')+'</span>'
+$('run').textContent=stage+(stage===1?' TRANSFER':' TRANSFERS')+'   ·   ★ '+stars
 }
-function reset(){if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=rescue=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;perks=[];tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('teaser').hidden=$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
+function reset(){if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
 function path(b=routes[0]){let x=b.x-ship.x,y=b.y-ship.y,f=C(ship.dir)*x+S(ship.dir)*y,h=Math.abs(S(ship.dir)*x-C(ship.dir)*y);return f>0&&h<b.r*.94}
 function say(msg,d){flash=msg;flashTime=d}
-function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('teaser').hidden=$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
+function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
 function up(){if(!held)return;held=false;if(mode==='orbit'){mode='flight';if(planets[stage].fragile)shatter();tone(430,.27,115);say('HOLD TO CATCH',3);bonus=0}}
 c.onpointerdown=e=>{if(pointer==null){pointer=e.pointerId;c.setPointerCapture(pointer);down()}}
 c.onpointerup=e=>{if(e.pointerId===pointer){pointer=null;up()}}
@@ -179,11 +140,10 @@ window.onkeyup=e=>{if(e.code==='Space')up()}
 function panel(title,body,btn,act,restart){let p=$('panel');window.Arcade?.pause(true);$('end-links').innerHTML=mode==='dead'&&window.Arcade?Arcade.links(true):'';p.querySelector('h2').textContent=title;p.querySelector('p').innerHTML=body;$('primary').textContent=btn;$('primary').onclick=()=>{p.close();act()};$('second').hidden=!restart;$('second').onclick=()=>{p.close();reset()};p.showModal()}
 $('panel').oncancel=e=>e.preventDefault()
 function pauseGame(help=false){if($('panel').open||mode==='dead'||(mode==='ready'&&!help))return;held=false;pointer=null
-panel(help?'How to fly':'Paused',help?'Hold anywhere or press Space to orbit. Release along the dotted line, then hold again before reaching a ring. Green guidance switches off after your first two consecutive catches.<br><br>At forks, cyan is safe and gold pays double. Fly through stars for points. Skim a black hole for +250 but avoid its center. Cracked planets collapse after two laps.<br><br>Upgrade every five transfers. Explore a new system every ten. Stay ahead of the supernova!':'Score · '+score+'<br>'+stage+' transfers · '+hard+' gold routes<br>'+perks.map(i=>cards[i][0]).join(' · '),'Continue',()=>{if(mode!=='ready')waiting=true},mode!=='ready')}
+panel(help?'How to fly':'Paused',help?'Hold anywhere or press Space to orbit. Release along the dotted line, then hold again before reaching a ring. Green guidance switches off after your first two consecutive catches.<br><br>At forks, cyan is safe and gold pays double. Fly through stars for points. Skim a black hole for +250 but avoid its center. Cracked planets collapse after two laps.<br><br>The supernova speeds up as you go. Enter a new system every ten transfers.':'Score · '+score+'<br>'+stage+' transfers · '+hard+' gold routes','Continue',()=>{if(mode!=='ready')waiting=true},mode!=='ready')}
 $('pause').onclick=()=>pauseGame();$('help').onclick=()=>pauseGame(true);window.onblur=()=>pauseGame()
 function die(why){
 pointer=null;held=false
-if(rescue){rescue=false;broken=skim=false;turns=0;fragments=[];routes.forEach(b=>b.taken=false);fire=planets[stage].y+235;trail=[];mode='orbit';waiting=true;combo=bonus=0;place();hud();say('SECOND CHANCE',1.3);tone(250,.5,750);return}
 window.Arcade?.end(score,why,{transfers:stage,stars,gold_routes:hard});mode='dead';tone(180,.65,29);hud();panel(why,'<b>'+score+' points</b><br>'+stage+' transfers · '+hard+' gold routes · '+stars+' stars<br>Best '+best,'Try again',reset,false)}
 function land(b){
 let dx=ship.x-b.x,dy=ship.y-b.y
@@ -192,15 +152,16 @@ if(stage===2){tutorial=false;seen=true;try{localStorage.orbitLearned='yes'}catch
 if(b.risk)hard++
 combo=elapsed<5.2?Math.min(5,combo+1):1
 stars+=bonus
-let gain=(skim?250:0)+Math.round(100*(speed/181)**2*combo*value(b)*(has(1)?1.5:1))+bonus*(has(4)?300:150)*(Math.floor((stage-1)/10)%4===3?2:1)
+let gain=(skim?250:0)+Math.round(100*(speed/181)**2*combo*value(b))+bonus*150*(Math.floor((stage-1)/10)%4===3?2:1)
 let slung=skim;bonus=0;addPoints(gain);generate();speed=Math.min(235,speed+1.6);elapsed=0;fire=Math.min(fire,b.y+310)
 say(stage===2?'CYAN 1×   /   GOLD 2×':(slung?'SLINGSHOT  ':'')+'+'+gain+'   ·   '+combo+'× COMBO',stage===2?3:1.2);tone(390+combo*72,.38,980)
 for(let j=0;j<24;j++)fx.push({x:ship.x,y:ship.y,vx:R()*170-85,vy:R()*170-85,t:.36})
-if(stage%5===0){window.Arcade?.track('level_complete',{level:stage/5,score});draft()}
+if(stage%5===0){window.Arcade?.track('level_complete',{level:stage/5,score})}
 }
-function step(dt){if(waiting||mode==='ready'||mode==='dead'||mode==='draft')return
-if(has(3)&&mode==='flight'&&routes.some(b=>Math.hypot(ship.x-b.x,ship.y-b.y)<b.r+85))dt*=.65
-elapsed+=dt;flashTime-=dt;fire-=dt*Math.min(47,18+stage*.68)*(has(6)?.7:1)
+function step(dt){if(waiting||mode==='ready'||mode==='dead')return
+elapsed+=dt;flashTime-=dt
+// Keep the first two catches gentle, then ramp up the chase.
+fire-=dt*Math.min(51,18+stage*.68+Math.max(0,stage-2)*.10)
 let a=planets[stage]
 cam+=(a.y-cam)*(1-Math.exp(-dt*4))
 if(mode==='orbit'){
@@ -210,7 +171,7 @@ if(a.fragile&&turns>=2){shatter();mode='breaking';shatterTime=.65;held=false}
 }
 else if(mode==='breaking'){shatterTime-=dt;if(shatterTime<=0)return die('Planet shattered')}
 else{
-arcStep(ship,vel()*dt)
+arcStep(ship,speed*dt)
 if(hole){
 let distance=Math.hypot(ship.x-hole.x,ship.y-hole.y)
 if(distance<21)return die('Event horizon')
@@ -218,7 +179,7 @@ if(distance<82)skim=true
 }
 for(let b of routes){
 let dist=Math.hypot(ship.x-b.x,ship.y-b.y)
-if(stage>=2&&!b.taken&&Math.hypot(ship.x-b.star.x,ship.y-b.star.y)<(has(5)?35:17.5)){b.taken=true;bonus++;tone(860,.22,1500)}
+if(stage>=2&&!b.taken&&Math.hypot(ship.x-b.star.x,ship.y-b.star.y)<17.5){b.taken=true;bonus++;tone(860,.22,1500)}
 if(dist<=b.size+5)return die('Impact')
 if(held&&dist<=b.r){land(b);break}
 }
