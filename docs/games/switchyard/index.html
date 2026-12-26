@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#0e131b" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e131b'/%3E%3Cpath d='M32 10 V28 L16 52 M32 28 L48 52' fill='none' stroke='%23e8eef7' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='28' r='8' fill='%2338e8ff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="../shared.css">
-  <script src="../arcade.js?v=5dfb248d37"></script>
+  <script src="../arcade.js?v=997f305e2c"></script>
   <style>.overlay-panel.overlay-panel{justify-content:safe center;touch-action:pan-y}.overlay-panel>*{flex-shrink:0}#yard-more [data-copy]{display:none}.hidden-panel .jf-links{visibility:hidden}</style>
   <title>SWITCHYARD — Beat-Quantized Transit Arcade</title>
   <style>
@@ -384,48 +384,6 @@
       max-width: 316px;
     }
 
-    .mode-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      width: 100%;
-      max-width: 326px;
-      margin-bottom: 14px;
-    }
-
-    .mode-tab {
-      text-align: left;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(20, 28, 42, 0.88);
-      border: 1px solid rgba(232, 238, 247, 0.14);
-      color: #93a4bc;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.15s ease;
-    }
-
-    .mode-tab.active {
-      background: rgba(56, 232, 255, 0.14);
-      color: #38e8ff;
-      border-color: rgba(56, 232, 255, 0.58);
-    }
-
-    .mode-title {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-
-    .mode-sub {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: #7d8fa8;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-
     .legend-card {
       width: 100%;
       max-width: 326px;
@@ -770,17 +728,6 @@
           A beat-quantized transit network. Every rail runs on the pulse—route pods cleanly to build the groove.
         </p>
 
-        <div class="mode-grid">
-          <button id="modeDaily" type="button" class="mode-tab active">
-            <div class="mode-title">Daily Schedule</div>
-            <div id="dailyDateLabel" class="mode-sub">Today</div>
-          </button>
-          <button id="modeEndless" type="button" class="mode-tab">
-            <div class="mode-title">Endless Yard</div>
-            <div class="mode-sub">Fresh timetable</div>
-          </button>
-        </div>
-
         <div class="legend-card">
           <div class="legend-row">
             <span class="legend-badge">01</span>
@@ -816,7 +763,7 @@
       <section id="gameOverScreen" class="overlay-panel over-layer hidden-panel">
         <div class="over-card">
           <div class="over-top">
-            <span id="overMode" class="over-mode">DAILY SCHEDULE</span>
+            <span id="overMode" class="over-mode">YARD REPORT</span>
             <span id="overRecord" class="over-badge is-hidden">New Best</span>
           </div>
 
@@ -855,7 +802,7 @@
             <button id="btnRetry" type="button" class="btn-primary" style="padding:12px 16px;font-size:13px;">Run Again</button>
             <div class="over-actions-row">
               <button id="btnShare" type="button" class="btn-ghost">Copy Log</button>
-              <button id="btnMenu" type="button" class="btn-ghost">Mode / Menu</button>
+              <button id="btnMenu" type="button" class="btn-ghost">Menu</button>
             </div>
             <div id="yard-more" class="no-steer"></div>
           </div>
@@ -1009,15 +956,6 @@
       // ============================================================
       // SEEDED PRNG & SAFE STORAGE
       // ============================================================
-      function hashString(str) {
-        let h = 2166136261 >>> 0;
-        for (let i = 0; i < str.length; i++) {
-          h ^= str.charCodeAt(i);
-          h = Math.imul(h, 16777619);
-        }
-        return h >>> 0;
-      }
-
       function mulberry32(seed) {
         let a = seed >>> 0;
         return () => {
@@ -1027,11 +965,6 @@
           t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
           return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
-      }
-
-      function getTodayKey() {
-        const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       }
 
       const storage = {
@@ -1341,13 +1274,9 @@
 
       const titleScreen = document.getElementById('titleScreen');
       const gameOverScreen = document.getElementById('gameOverScreen');
-      const modeDailyBtn = document.getElementById('modeDaily');
-      const modeEndlessBtn = document.getElementById('modeEndless');
-      const dailyDateLabel = document.getElementById('dailyDateLabel');
       const recBestScore = document.getElementById('recBestScore');
       const recBestRouted = document.getElementById('recBestRouted');
 
-      const overMode = document.getElementById('overMode');
       const overRecord = document.getElementById('overRecord');
       const overTitle = document.getElementById('overTitle');
       const overCause = document.getElementById('overCause');
@@ -1372,8 +1301,6 @@
       // ============================================================
       const state = {
         mode: 'TITLE',
-        runType: 'DAILY',
-        todayKey: getTodayKey(),
         rng: Math.random,
 
         phase: 1,
@@ -1600,9 +1527,8 @@
       // RUN LIFECYCLE
       // ============================================================
       function updateRecordsUI() {
-        dailyDateLabel.textContent = state.todayKey;
-        const kScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
-        const kRouted = state.runType === 'DAILY' ? `daily_routed_${state.todayKey}` : 'endless_routed';
+        const kScore = 'endless_score';
+        const kRouted = 'endless_routed';
         recBestScore.textContent = storage.get(kScore, 0).toLocaleString();
         recBestRouted.textContent = String(storage.get(kRouted, 0));
       }
@@ -1624,12 +1550,9 @@
       function startRun() {
         sound.ensure();
         resizeCanvas();
-        state.todayKey = getTodayKey();
-        window.Arcade?.start(state.runType === 'DAILY' ? 'daily' : 'classic');
+        window.Arcade?.start();
 
-        const seed = state.runType === 'DAILY'
-          ? hashString('SWITCHYARD_BEAT_' + state.todayKey)
-          : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
 
         state.rng = mulberry32(seed);
         state.mode = 'PLAYING';
@@ -1716,14 +1639,13 @@
         });
         if (window.Arcade) document.getElementById('yard-more').innerHTML = Arcade.links(true);
 
-        const kScore = state.runType === 'DAILY' ? `daily_score_${state.todayKey}` : 'endless_score';
-        const kRouted = state.runType === 'DAILY' ? `daily_routed_${state.todayKey}` : 'endless_routed';
+        const kScore = 'endless_score';
+        const kRouted = 'endless_routed';
         const prevBest = storage.get(kScore, 0);
         const isRecord = state.score > prevBest && state.score > 0;
         if (state.score > prevBest) storage.set(kScore, state.score);
         if (state.routed > storage.get(kRouted, 0)) storage.set(kRouted, state.routed);
 
-        overMode.textContent = state.runType === 'DAILY' ? `DAILY SCHEDULE • ${state.todayKey}` : 'ENDLESS YARD';
         overRecord.classList.toggle('is-hidden', !isRecord);
         overTitle.textContent = 'SERVICE SUSPENDED';
         overCause.textContent = cause || 'Too many routing faults on the yard.';
@@ -1740,15 +1662,13 @@
       }
 
       function buildShareText() {
-        const header = state.runType === 'DAILY'
-          ? `🚇 SWITCHYARD — Daily ${state.todayKey}`
-          : `🚇 SWITCHYARD — Endless`;
+        const header = `🚇 SWITCHYARD`;
         return [
           header,
           `SCORE: ${state.score.toLocaleString()} | ROUTED: ${state.routed} | GROOVE: ×${state.bestStreak}`,
           state.trace.join(''),
           `"${state.lastErrorCause || 'Shift complete'}"`,
-          ...(window.Arcade ? [location.origin + location.pathname + (state.runType === 'DAILY' ? '?daily=1' : '?mode=endless')] : []),
+          ...(window.Arcade ? [location.origin + location.pathname] : []),
         ].join('\n');
       }
 
@@ -2322,20 +2242,11 @@
         }
       });
 
-      function setRunType(type) {
-        state.runType = type;
-        modeDailyBtn.classList.toggle('active', type === 'DAILY');
-        modeEndlessBtn.classList.toggle('active', type === 'ENDLESS');
-        updateRecordsUI();
-      }
-
       function syncMuteUI(isMuted) {
         iconSoundOn.classList.toggle('is-hidden', isMuted);
         iconSoundOff.classList.toggle('is-hidden', !isMuted);
       }
 
-      modeDailyBtn.addEventListener('click', () => setRunType('DAILY'));
-      modeEndlessBtn.addEventListener('click', () => setRunType('ENDLESS'));
       btnStart.addEventListener('click', startRun);
       btnRetry.addEventListener('click', startRun);
       btnMute.addEventListener('click', () => syncMuteUI(sound.toggleMute()));
@@ -2391,7 +2302,6 @@
 
       resizeCanvas();
       syncMuteUI(sound.muted);
-      if (window.Arcade && new URLSearchParams(location.search).get('mode') === 'endless') setRunType('ENDLESS');
       updateRecordsUI();
       requestAnimationFrame(frame);
     })();
