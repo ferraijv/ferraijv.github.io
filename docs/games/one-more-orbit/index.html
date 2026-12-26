@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js"></script>
+<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js?v=5dfb248d37"></script>
 <style>#menu-links{position:fixed;width:100%;bottom:4.9%;text-shadow:0 1px 4px black}body #guide{bottom:11.5%}#end-links .jf-links{margin-top:14px}@media(max-height:530px){body #guide{bottom:9%}#menu-links{bottom:0}}</style>
 <title>One More Orbit</title>
 <style>
@@ -24,9 +24,15 @@ dialog::backdrop{background:#03061588;backdrop-filter:blur(5px)}h2{font-style:it
 
 #run{position:fixed;pointer-events:none;bottom:4%;width:100%;text-align:center;text-shadow:0 2px 5px #000;color:#d1e3ff;font:bold 12px Arial;letter-spacing:1px}
 #board[hidden]~#leaders{display:none}
-#board{margin:12px 0 4px;padding:12px 0;border-block:1px solid #ffffff26}
+#board{margin:12px 0 4px;padding:12px;border:1px solid #ffce67;border-radius:15px;background:linear-gradient(115deg,#38293b,#141931 75%);box-shadow:0 0 17px #ffc14524}
+#board:has(#entry:not([hidden])) #notice{color:#fff5d7;font:800 19px/1.25 system-ui;letter-spacing:-.5px}
+#board #postscore{background:linear-gradient(#ffe599,#ffb831);color:#2e1900;box-shadow:0 3px #bc6b0e;white-space:nowrap;min-width:100px;width:auto;padding:0 9px}
+#board #nickname{flex:1;min-width:0}
+#board #entry{margin-top:11px}
+#board #entry :is(button,input){height:46px}
+@media(max-width:360px){#panel{padding:19px}#board #postscore{font-size:14px;min-width:88px}}
 #board small{font-size:12px}
-#entry #postscore{background:#ffda8b;font-weight:800}
+#entry #postscore{font-weight:800}
 #entry #nickname::placeholder{color:#b8c6da}
 #panel:has(#entry:not([hidden])) #primary{background:#18365b;color:#adf6ff;border-color:#68d5f5}
 #board small{color:#ffda8b}
@@ -204,7 +210,7 @@ async function showBoard(points,transfers){
   $('board').hidden=false
   list.replaceChildren()
   form.hidden=true
-  status.textContent=points?'Enter a nickname to post your score':'Loading scores…'
+  status.textContent=points?'🏆 Post your score':'Loading scores…'
   const render=(rows,name)=>{
     list.replaceChildren()
     rows.forEach((r,i)=>{
