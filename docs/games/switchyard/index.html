@@ -1451,15 +1451,20 @@
 
         while (state.schedule.length < 5) {
           // Find next phrase beat strictly after scheduledThroughBeat and >= breatherUntilBeat
-          const startSearch = Math.max(state.scheduledThroughBeat + 1, state.breatherUntilBeat);
           let launchBeat = -1;
-          for (let b = startSearch; b < startSearch + 32; b++) {
-            if (cfg.phraseBeats.includes(b % 16)) {
-              launchBeat = b;
-              break;
+          if (state.phase >= 5 && state.routed >= 110) {
+            // Continuous 3-beat cadence (never 2 beats apart, so N/W/E merges stay collision-fair)
+            launchBeat = Math.max(state.scheduledThroughBeat + 3, state.breatherUntilBeat);
+          } else {
+            const startSearch = Math.max(state.scheduledThroughBeat + 1, state.breatherUntilBeat);
+            for (let b = startSearch; b < startSearch + 32; b++) {
+              if (cfg.phraseBeats.includes(b % 16)) {
+                launchBeat = b;
+                break;
+              }
             }
+            if (launchBeat < 0) launchBeat = startSearch + 4;
           }
-          if (launchBeat < 0) launchBeat = startSearch + 4;
           state.scheduledThroughBeat = launchBeat;
 
           // Choose departure depot gradually: 1 source (P1-3) -> 2 sources N+W (P4) -> 3 sources N+W+E (P5)
@@ -1467,9 +1472,11 @@
           if (state.phase === 4) {
             depotId = rng() < 0.65 ? 'DEPOT_N' : 'DEPOT_W';
           } else if (state.phase >= 5) {
+            const northProb = 0.34 + 0.16 * Math.exp(-Math.max(0, state.routed - 94) / 80);
+            const westCutoff = northProb + (1 - northProb) * 0.5;
             const r = rng();
-            if (r < 0.50) depotId = 'DEPOT_N';
-            else if (r < 0.75) depotId = 'DEPOT_W';
+            if (r < northProb) depotId = 'DEPOT_N';
+            else if (r < westCutoff) depotId = 'DEPOT_W';
             else depotId = 'DEPOT_E';
           }
 
@@ -1717,9 +1724,11 @@
           if (state.bannerTimer <= 0) hudBanner.classList.add('hidden-banner');
         }
 
-        // Smooth BPM scaling (gentler ramp in Phase 5 up to 122 BPM max)
+        // Smooth BPM scaling (+0.3/pod up to 122 BPM at 94 routed, then continuous +0.15/pod forever)
         const cfg = PHASES[state.phase - 1];
-        const targetBpm = cfg.bpm + (state.phase === 5 ? Math.min(10, Math.max(0, state.routed - 60) * 0.3) : 0);
+        const targetBpm = cfg.bpm + (state.phase === 5
+          ? Math.min(10, Math.max(0, state.routed - 60) * 0.3) + Math.max(0, state.routed - 94) * 0.15
+          : 0);
         state.bpm += (targetBpm - state.bpm) * Math.min(1, dt * 1.6);
 
         const beatDelta = (state.bpm / 60) * dt;
