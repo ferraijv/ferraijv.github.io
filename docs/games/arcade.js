@@ -90,6 +90,7 @@
   }
   function start(mode=daily?'daily':'classic'){
     if(run)end(0,'abandoned');
+    document.getElementById('jf-submit')?.remove();
     last=null;
     const day=date();
     if(allow&&prod){
@@ -119,6 +120,7 @@
     track('run_end',data);
     if(cause==='abandoned')return;
     last={day,mode,score,progress:extra.level??extra.depth_m??extra.routed};
+    if(['greedy-bubble','switchyard','blind-dive'].includes(slug))offerScore(last);
     if(mode==='daily'){
       track('daily_complete',data);
       const key='jf-daily-'+slug,old=parse(key);
@@ -155,8 +157,68 @@
   }
   function leaderboardButton(result){
     if(!['blind-dive','greedy-bubble','switchyard'].includes(slug))return '';
-    const label=result&&last?.score>0?'Top 10 · Post score':'Top 10';
-    return '<button type="button" data-board="'+(result?'result':'menu')+'" style="color:'+games[i][2]+'">🏆 '+label+'</button>';
+    return '<button type="button" data-board="'+(result?'result':'menu')+'" style="color:'+games[i][2]+'">🏆 Top 10</button>';
+  }
+  // Keep the score optional and the replay button available during requests.
+  function offerScore(entry){
+    const anchor=document.querySelector(slug==='greedy-bubble'?'#results':'.over-score-box');
+    if(!anchor||!entry.score)return;
+    const box=document.createElement('div');
+    box.id='jf-submit';box.className='no-steer';
+    box.style.setProperty('--ink',games[i][2]);
+    box.innerHTML=`<style>
+      #jf-submit{box-sizing:border-box;width:100%;max-width:322px;margin:10px auto 12px;padding:0 2px;text-align:center;letter-spacing:normal;text-transform:none;line-height:1.3}
+      aside #jf-submit{width:92%}
+      #jf-submit [role=status]{display:block;color:var(--ink);font:700 13px/1.35 system-ui;margin:0 0 7px}
+      #jf-submit form{display:flex;align-items:center;gap:6px;margin:0}
+      #jf-submit form[hidden]{display:none}
+      #jf-submit :is(input,button){box-sizing:border-box;height:44px;margin:0;border-radius:10px;min-width:0;touch-action:manipulation;letter-spacing:normal;text-transform:none;box-shadow:none;pointer-events:auto}
+      #jf-submit input{flex:1;width:0;font:16px system-ui;background:#050d20;color:white;border:1px solid #778ba2;padding:0 9px;user-select:text;-webkit-user-select:text}
+      #jf-submit input::placeholder{color:#afbed0}
+      #jf-submit button{font:800 15px system-ui;background:var(--ink);color:#05122a;cursor:pointer;padding:0 12px;width:auto;border:0}
+      #jf-submit button:disabled{opacity:.65}
+      #jf-submit button[data-board]{height:32px;font-size:13px;background:transparent;color:var(--ink);text-decoration:underline}
+      .over-card:has(#jf-submit) .trace-box{margin-bottom:10px}
+      @media(max-height:720px){
+        .over-card:has(#jf-submit){padding-block:12px}
+        .over-card:has(#jf-submit) :is(.over-score-box,.stats-grid,.trace-box,.over-cause,.over-top){margin-bottom:6px}
+        .over-card:has(#jf-submit) :is(.over-score-box,.stat-cell,.trace-box){padding-block:5px}
+      }
+    </style><span role="status">🏆 Post to the global top 10</span>
+    <form><input required maxlength="16" pattern="[A-Za-z0-9_]{1,16}" title="Use letters, numbers or underscores" aria-label="Public nickname" placeholder="Nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Post score</button></form>`;
+    anchor.after(box);
+    const panel=anchor.closest('aside,.overlay-panel');
+    if(panel)panel.scrollTop=0;
+    const form=box.querySelector('form'),input=form.querySelector('input'),btn=form.querySelector('button'),msg=box.querySelector('span');
+    input.value=get('orbit.nickname')||'';
+    function finish(message){
+      form.hidden=true;
+      msg.textContent=message;
+      const view=document.createElement('button');
+      view.type='button';view.dataset.board='result';view.textContent='View top 10';
+      box.append(view);
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(last!==entry||entry.posting||form.hidden)return;
+      entry.posting=btn.disabled=input.disabled=true;
+      const name=input.value;
+      msg.textContent='Posting your score…';
+      try{
+        const ok=await rpc('arcade_submit',{p_game:slug,p_player:browserId(),p_name:name,p_points:entry.score,p_progress:entry.progress});
+        if(ok){put('orbit.nickname',name);entry.posted=true}
+        if(last!==entry)return;
+        finish(ok?'✓ Score posted as '+name:'Only your best top 10 score counts.');
+      }catch{
+        btn.disabled=input.disabled=false;
+        msg.textContent='Couldn’t confirm the post. Try again.';
+      }finally{entry.posting=false}
+    };
+    // The server also checks the cutoff atomically when the player submits.
+    rpc('arcade_top',{p_game:slug}).then(rows=>{
+      if(last!==entry||entry.posting||form.hidden||input===document.activeElement)return;
+      if(rows.length===10&&entry.score<=rows[9].points)finish('Beat '+rows[9].points.toLocaleString()+' to enter the top 10.');
+    }).catch(()=>{}); // A failed lookup should not prevent submission.
   }
   async function openBoard(result){
     const entry=result?last:null;
@@ -172,17 +234,14 @@
       #jf-board button{position:static;cursor:pointer;color:#081425;background:var(--rank-color);font:700 14px system-ui;min-width:0;width:auto;margin:0;padding:10px 13px;border:0;border-radius:12px;height:42px;box-shadow:none;text-transform:none;letter-spacing:normal;touch-action:manipulation}
       #jf-board button:first-of-type[data-back]{float:right;background:#ffffff16;color:white}
       #jf-board p{font:14px/1.45 system-ui;color:#d1e0fa;margin:12px 0}
-      #jf-board form{display:flex;gap:6px}
-      #jf-board form[hidden]{display:none}
-      #jf-board input{font:16px system-ui;min-width:0;width:0;flex:1;user-select:text;-webkit-user-select:text;background:#080f21;color:white;border:1px solid #697ea3;padding:9px;border-radius:10px}
       #jf-board ol{padding:0;margin:12px 0 0;list-style:none}
       #jf-board li{display:flex;justify-content:space-between;border-top:1px solid #ffffff19;padding:7px 3px;font:600 14px system-ui;font-variant-numeric:tabular-nums}
       #jf-board li:first-child{color:#ffdc75}
       #jf-board li.mine{color:var(--rank-color)}
     </style><button data-back autofocus>Back</button><small>GLOBAL TOP 10</small>
     <div></div><p>All modes · Best per browser</p><p role="status">Loading scores…</p>
-    <form hidden><input aria-label="Public nickname" placeholder="Nickname" maxlength="16" required pattern="[A-Za-z0-9_]{1,16}" autocomplete="off" autocapitalize="off" spellcheck="false"><button>Post score</button></form><ol></ol>`;
-    const el=s=>pop.querySelector(s),msg=el('[role=status]'),form=el('form'),input=el('input'),post=el('form button');
+    <ol></ol>`;
+    const el=s=>pop.querySelector(s),msg=el('[role=status]');
     el('div').textContent=games[i][1];
     el('[data-back]').onclick=()=>pop.close();
     pop.onclose=()=>pop.remove();
@@ -201,33 +260,12 @@
     try{
       const rows=await top();
       if(!pop.open)return;
-      draw(rows);
-      if(!entry?.score||entry.posted||rows.length>=10&&entry.score<=rows[9].points){
-        msg.textContent=entry?.posted?'Score posted.':!rows.length?'No scores yet. Be the first!':entry&&rows.length>=10?'Beat '+rows[9]?.points.toLocaleString()+' to enter the top 10.':'';
-        return;
-      }
-      msg.textContent=entry.score.toLocaleString()+' points · Choose a public nickname using letters, numbers or _.';
-      input.value=get('orbit.nickname')||'';
-      form.hidden=false;
-      form.onsubmit=async event=>{
-        event.preventDefault();
-        if(post.disabled||entry.posting)return;
-        const name=input.value;
-        entry.posting=post.disabled=true;
-        msg.textContent='Posting…';
-        try{
-          const accepted=await rpc('arcade_submit',{p_game:slug,p_player:browserId(),p_name:name,p_points:entry.score,p_progress:entry.progress});
-          if(accepted){entry.posted=true;put('orbit.nickname',name)}
-          form.hidden=true;
-          msg.textContent=accepted?'Score posted!':'Only your best qualifying score counts.';
-          if(pop.open)draw(await top(),accepted?name:null);
-        }catch{
-          if(!form.hidden)msg.textContent='Could not confirm the score. Try again.';
-        }finally{entry.posting=post.disabled=false}
-      };
+      draw(rows,entry?.posted?get('orbit.nickname'):null);
+      msg.textContent=entry?.posted?'Score posted.':!rows.length?'No scores yet. Be the first!':'';
     }catch{msg.textContent='Scores unavailable. You can still play.'}
   }
   function links(result=false){
+    if(!result&&slug==='greedy-bubble')document.getElementById('jf-submit')?.remove();
     let n=(i+1+Math.max(number-1,0)%(games.length-1))%games.length;
     if(result&&last&&!last.shown){last.shown=true;track('recommendation_view',{target_game:games[n][0],game_mode:last.mode})}
     const url=base+games[n][0]+'/?from='+slug+(last?.mode==='daily'?'&daily=1':n>=2?'&mode=endless':'');
@@ -255,7 +293,7 @@
     }
   });
   window.addEventListener('keydown',e=>{
-    if(document.querySelector('#jf-options[open],#jf-board[open]')||e.target.closest?.('.jf-links'))e.stopImmediatePropagation();
+    if(document.querySelector('#jf-options[open],#jf-board[open]')||e.target.closest?.('.jf-links,#jf-submit'))e.stopImmediatePropagation();
   },true);
   window.Arcade={games,date,track,seed,rng,start,end,pause,links,record,daily,privacy,
     get allowed(){return allow},get playing(){return !!run}};
