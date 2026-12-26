@@ -23,15 +23,36 @@ dialog::backdrop{background:#03061588;backdrop-filter:blur(5px)}h2{font-style:it
 @media(max-height:530px){#title{top:7%}header{top:8px;left:2%;right:2%}.stats{gap:10px}b{font-size:16px}button{height:32px;width:32px}#guide{bottom:4%;font-size:12px}#guide strong{margin-bottom:2px}#signal{top:10%;font-size:12px}}
 
 #run{position:fixed;pointer-events:none;bottom:4%;width:100%;text-align:center;text-shadow:0 2px 5px #000;color:#d1e3ff;font:bold 12px Arial;letter-spacing:1px}
+#board{margin-top:16px;border-top:1px solid #ffffff26;padding-top:16px}
+#board small{color:#ffda8b}
+#notice{font-size:13px;color:#cae4ff;line-height:1.5}
+#entry{display:flex;gap:6px;margin-top:8px}
+#nickname,#postscore{margin:0;height:42px;border:1px solid #73eaff88;border-radius:12px;font-size:16px}
+#nickname{background:#08142b;color:white;width:60%;min-width:0;padding:8px;user-select:text;-webkit-user-select:text}
+#postscore{width:40%;font-size:14px}
+#leaders{margin:10px 0 0;padding:0;list-style:none;font: bold 14px Arial;font-variant-numeric:tabular-nums}
+#leaders li{display:flex;justify-content:space-between;padding:7px 10px;border-radius:6px}
+#leaders li:nth-child(odd){background:#ffffff09}
+#leaders li:first-child{color:#ffda8b}
+#leaders li.me{color:#83fff3;background:#13728155}
+#ranks{font-size:17px}
+@media(max-width:355px){header{gap:5px}.stats{gap:8px}header button{width:34px;height:34px}b{font-size:20px}}
 #panel{max-height:94dvh;overflow:auto;touch-action:pan-y}
 @media(max-height:500px){#run{bottom:1%}}
 </style>
 <canvas oncontextmenu="return false" id="sky"></canvas>
 <header><div class="stats"><div><small>SCORE</small><b id="points">0000</b></div><div><small>BEST</small><b id="best">0000</b></div></div>
-<button id="sound" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button><button hidden id="pause" aria-label="Pause">Ⅱ</button></header>
+<button id="ranks" aria-label="Global top 10" title="Global top 10">🏆</button><button id="sound" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button><button hidden id="pause" aria-label="Pause">Ⅱ</button></header>
 <div id="title">ONE MORE<div>ORBIT</div></div>
 <div id="guide"><strong>HOLD TO ORBIT</strong>Release to launch · Hold again to catch</div><div data-arcade id="menu-links"></div><div id="signal" hidden></div>
-<div id="run" hidden></div><dialog id="panel"><h2></h2><p></p><button id="primary"></button><button id="second">Restart</button><div id="end-links"></div></dialog>
+<div id="run" hidden></div><dialog id="panel"><h2></h2><p></p><button id="primary"></button><button id="second">Restart</button><section id="board" hidden>
+<small>GLOBAL TOP 10</small>
+<div id="notice" role="status"></div>
+<form hidden id="entry">
+<input required maxlength="16" pattern="[A-Za-z0-9_]{1,16}" placeholder="Nickname" aria-label="Public nickname" id="nickname" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button id="postscore">Post score</button></form>
+<ol id="leaders"></ol>
+</section><div id="end-links"></div></dialog>
 <script>
 const $=id=>document.getElementById(id),c=$('sky'),g=c.getContext('2d'),pi=Math.PI,tau=2*pi,C=Math.cos,S=Math.sin,R=Math.random
 let W,H,z,bg,mode,held,planets,ship,stage,score,best=0,cam,fire,trail,fx,angle,spin,elapsed,combo,flash,flashTime,speed,muted=false,ac,pointer,star=[],last=0
@@ -127,24 +148,104 @@ $('points').textContent=(''+score).padStart(4,'0');$('best').textContent=(''+bes
 $('run').hidden=mode==='ready'||mode==='dead'
 $('run').textContent=stage+(stage===1?' TRANSFER':' TRANSFERS')+'   ·   ★ '+stars
 }
-function reset(){if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
+function reset(){$('ranks').hidden=false;if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
 function path(b=routes[0]){let x=b.x-ship.x,y=b.y-ship.y,f=C(ship.dir)*x+S(ship.dir)*y,h=Math.abs(S(ship.dir)*x-C(ship.dir)*y);return f>0&&h<b.r*.94}
 function say(msg,d){flash=msg;flashTime=d}
-function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
+function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){$('ranks').hidden=true;window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
 function up(){if(!held)return;held=false;if(mode==='orbit'){mode='flight';if(planets[stage].fragile)shatter();tone(430,.27,115);say('HOLD TO CATCH',3);bonus=0}}
 c.onpointerdown=e=>{if(pointer==null){pointer=e.pointerId;c.setPointerCapture(pointer);down()}}
 c.onpointerup=e=>{if(e.pointerId===pointer){pointer=null;up()}}
 c.onpointercancel=()=>{pointer=null;pauseGame()}
 window.onkeydown=e=>{if(e.code==='Space'&&!$('panel').open){e.preventDefault();if(!e.repeat)down()}if(e.key==='Escape'&&!$('panel').open)pauseGame()}
 window.onkeyup=e=>{if(e.code==='Space')up()}
-function panel(title,body,btn,act,restart){let p=$('panel');window.Arcade?.pause(true);$('end-links').innerHTML=mode==='dead'&&window.Arcade?Arcade.links(true):'';p.querySelector('h2').textContent=title;p.querySelector('p').innerHTML=body;$('primary').textContent=btn;$('primary').onclick=()=>{p.close();act()};$('second').hidden=!restart;$('second').onclick=()=>{p.close();reset()};p.showModal()}
+function panel(title,body,btn,act,restart){let p=$('panel');window.Arcade?.pause(true);$('end-links').innerHTML=mode==='dead'&&window.Arcade?Arcade.links(true):'';p.querySelector('h2').textContent=title;p.querySelector('p').innerHTML=body;$('primary').textContent=btn;$('primary').onclick=()=>{p.close();act()};$('second').hidden=!restart;$('second').onclick=()=>{p.close();reset()};$('board').hidden=true;p.showModal();p.scrollTop=0}
 $('panel').oncancel=e=>e.preventDefault()
 function pauseGame(help=false){if($('panel').open||mode==='dead'||(mode==='ready'&&!help))return;held=false;pointer=null
 panel(help?'How to fly':'Paused',help?'Hold anywhere or press Space to orbit. Release along the dotted line, then hold again before reaching a ring. Green guidance switches off after your first two consecutive catches.<br><br>At forks, cyan is safe and gold pays double. Fly through stars for points. Skim a black hole for +250 but avoid its center. Cracked planets collapse after two laps.<br><br>The supernova speeds up as you go. Enter a new system every ten transfers.':'Score · '+score+'<br>'+stage+' transfers · '+hard+' gold routes','Continue',()=>{if(mode!=='ready')waiting=true},mode!=='ready')}
 $('pause').onclick=()=>pauseGame();$('help').onclick=()=>pauseGame(true);window.onblur=()=>pauseGame()
+const orbitAPI='https://khzvcehablbypvmedefz.supabase.co/rest/v1/rpc/'
+const publishable='sb_publishable_F76Lt3oHoE8Qz9lYezqvXg_yvsDOxsd'
+async function rpc(method,data){
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000)
+  try{
+    const res=await fetch(orbitAPI+method,{
+      method:'POST',headers:{apikey:publishable,'Content-Type':'application/json'},
+      body:JSON.stringify(data),signal:abort.signal,cache:'no-store'
+    })
+    if(!res.ok)throw Error('Leaderboard unavailable')
+    return await res.json()
+  }finally{clearTimeout(timer)}
+}
+let boardView=0, playerID
+function player(){
+  if(!playerID){
+    try{playerID=localStorage.getItem('orbit.player.v1')}catch{}
+    if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(playerID)){
+      playerID=crypto.randomUUID()
+      try{localStorage.setItem('orbit.player.v1',playerID)}catch{}
+    }
+  }
+  return playerID
+}
+$('ranks').onclick=()=>{
+  panel('Leaderboard','Classic and daily runs · Best per browser','Back',()=>{},false)
+  showBoard(0,0)
+}
+async function showBoard(points,transfers){
+  const view=++boardView,active=()=>view===boardView&&$('panel').open&&!$('board').hidden
+  const form=$('entry'),status=$('notice'),list=$('leaders'),input=$('nickname'),send=$('postscore')
+  $('board').hidden=false
+  list.replaceChildren()
+  form.hidden=true
+  status.textContent='Loading scores…'
+  const render=(rows,name)=>{
+    list.replaceChildren()
+    rows.forEach((r,i)=>{
+      const li=document.createElement('li'),num=document.createElement('span')
+      li.textContent=(i+1)+'.  '+r.nickname
+      num.textContent=r.points.toLocaleString()
+      if(name===r.nickname&&points===r.points)li.className='me'
+      li.append(num)
+      list.append(li)
+    })
+  }
+  try{
+    const rows=await rpc('orbit_top',{})
+    if(!active())return
+    render(rows)
+    const qualifies=points>0&&(rows.length<10||points>rows[9].points)
+    status.textContent=qualifies?'Post a public nickname · Letters, numbers or _':rows.length?'':'Be the first to post a score.'
+    if(!qualifies)return
+    form.hidden=false
+    send.disabled=false
+    input.value=''
+    try{input.value=localStorage.getItem('orbit.nickname')||''}catch{}
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      if(!active()||send.disabled)return
+      const name=input.value
+      send.disabled=true
+      status.textContent='Posting…'
+      try{
+        const accepted=await rpc('orbit_submit',{p_player:player(),p_name:name,p_points:points,p_transfers:transfers})
+        if(!active())return
+        form.hidden=true
+        if(accepted)try{localStorage.setItem('orbit.nickname',name)}catch{}
+        status.textContent=accepted?'Score posted!':'Only your highest qualifying score counts.'
+        const updated=await rpc('orbit_top',{})
+        if(active())render(updated,accepted?name:null)
+      }catch{
+        if(!active()||form.hidden)return
+        send.disabled=false
+        status.textContent='Couldn’t confirm your score. Try again.'
+      }
+    }
+  }catch{if(active())status.textContent='Scores unavailable. You can still play.'}
+}
+
 function die(why){
 pointer=null;held=false
-window.Arcade?.end(score,why,{transfers:stage,stars,gold_routes:hard});mode='dead';tone(180,.65,29);hud();panel(why,'<b>'+score+' points</b><br>'+stage+' transfers · '+hard+' gold routes · '+stars+' stars<br>Best '+best,'Try again',reset,false)}
+window.Arcade?.end(score,why,{transfers:stage,stars,gold_routes:hard});mode='dead';tone(180,.65,29);hud();panel(why,'<b>'+score+' points</b><br>'+stage+' transfers · '+hard+' gold routes · '+stars+' stars<br>Best '+best,'Try again',reset,false);showBoard(score,stage)}
 function land(b){
 let dx=ship.x-b.x,dy=ship.y-b.y
 spin=dx*S(ship.dir)-dy*C(ship.dir)>0?1:-1;angle=Math.atan2(dy,dx);stage++;planets.push(b);mode='orbit';place()
