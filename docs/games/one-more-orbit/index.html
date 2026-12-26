@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js?v=5dfb248d37"></script>
+<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="stylesheet" href="../shared.css"><script src="../arcade.js?v=997f305e2c"></script>
 <style>#menu-links{position:fixed;width:100%;bottom:4.9%;text-shadow:0 1px 4px black}body #guide{bottom:11.5%}#end-links .jf-links{margin-top:14px}@media(max-height:530px){body #guide{bottom:9%}#menu-links{bottom:0}}</style>
 <title>One More Orbit</title>
 <style>
@@ -129,7 +129,7 @@ function shatter(){
  fragments=Array.from({length:50},(_,j)=>{let u=j*2.4,v=35+R()*94;return{x:p.x+17*C(u),y:p.y+17*S(u),vx:v*C(u),vy:v*S(u),r:2+R()*6,t:.8}})
 }
 function generate(){
-let R=window.Arcade?.rng('map'+stage)??Math.random;let a=planets[stage],side=R()<.5?-1:1
+let R=Math.random;let a=planets[stage],side=R()<.5?-1:1
 let gap=218+R()*28,phase=stage%10,zone=sector()%4
 turns=0;skim=broken=false;hole=null;fragments=[]
 let gravity=phase===6||(zone===1&&[1,4,8].includes(phase))
@@ -164,7 +164,7 @@ $('run').textContent=stage+(stage===1?' TRANSFER':' TRANSFERS')+'   ·   ★ '+s
 function reset(){$('ranks').hidden=false;if(window.Arcade?.playing)Arcade.end(score,'abandoned',{transfers:stage});$('menu-links').hidden=false;mode='ready';held=waiting=false;pointer=null;nextFork=2;stage=score=cam=elapsed=combo=flashTime=stars=hard=bonus=0;speed=181;spin=1;angle=2.54;fire=239;tutorial=!seen;planets=[{x:-69,y:0,r:79,size:45,id:0}];generate();trail=[];fx=[];place();hud();$('title').hidden=$('guide').hidden=false;$('pause').hidden=$('signal').hidden=true}
 function path(b=routes[0]){let x=b.x-ship.x,y=b.y-ship.y,f=C(ship.dir)*x+S(ship.dir)*y,h=Math.abs(S(ship.dir)*x-C(ship.dir)*y);return f>0&&h<b.r*.94}
 function say(msg,d){flash=msg;flashTime=d}
-function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){$('ranks').hidden=true;window.Arcade?.start();if(window.Arcade?.daily)generate();$('menu-links').hidden=true;mode='orbit';$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
+function down(){if($('panel').open||held)return;window.Arcade?.pause(false);held=true;waiting=false;if(mode==='ready'){$('ranks').hidden=true;window.Arcade?.start();$('menu-links').hidden=true;mode='orbit';$('title').hidden=$('guide').hidden=true;$('pause').hidden=false;tone(250,.32,560);hud();say(tutorial?'RELEASE ON GREEN':'AIM THE DOTTED LINE',3)}}
 function up(){if(!held)return;held=false;if(mode==='orbit'){mode='flight';if(planets[stage].fragile)shatter();tone(430,.27,115);say('HOLD TO CATCH',3);bonus=0}}
 c.onpointerdown=e=>{if(pointer==null){pointer=e.pointerId;c.setPointerCapture(pointer);down()}}
 c.onpointerup=e=>{if(e.pointerId===pointer){pointer=null;up()}}
@@ -201,7 +201,7 @@ function player(){
   return playerID
 }
 $('ranks').onclick=()=>{
-  panel('Leaderboard','Classic and daily runs · Best per browser','Back',()=>{},false)
+  panel('Leaderboard','Best score per browser','Back',()=>{},false)
   showBoard(0,0)
 }
 async function showBoard(points,transfers){
@@ -385,5 +385,5 @@ $('signal').textContent=hole?'SKIM THE EDGE  +250':'COLLAPSE IN '+((2-turns)*tau
 if(mode==='breaking')$('signal').hidden=true
 }
 function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(!$('panel').open){while(dt>0){step(Math.min(dt,1/120));dt-=1/120}draw(now/1000)}requestAnimationFrame(frame)}
-if(window.Arcade?.daily)$('guide').querySelector('strong').textContent='DAILY · HOLD TO ORBIT';resize();reset();window.onresize=()=>{resize();draw(performance.now()/1000)};requestAnimationFrame(frame)
+resize();reset();window.onresize=()=>{resize();draw(performance.now()/1000)};requestAnimationFrame(frame)
 </script></html>
