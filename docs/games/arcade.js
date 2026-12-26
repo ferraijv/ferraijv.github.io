@@ -117,6 +117,12 @@
   }
   const arcadeAPI='https://khzvcehablbypvmedefz.supabase.co/rest/v1/rpc/'
   const publishable='sb_publishable_F76Lt3oHoE8Qz9lYezqvXg_yvsDOxsd'
+  function scoreError(error){
+    if(error.status===429)return 'Too many posts. Try again in a minute.';
+    if(error.status===422)return 'Please choose a different nickname.';
+    if(error.status===400)return 'This score is outside the game limits.';
+    return 'Couldn’t confirm the post. Try again.';
+  }
   async function rpc(method,data){
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000)
     try{
@@ -124,7 +130,7 @@
         method:'POST',headers:{apikey:publishable,'Content-Type':'application/json'},
         body:JSON.stringify(data),signal:abort.signal,cache:'no-store'
       })
-      if(!res.ok)throw Error('Leaderboard unavailable')
+      if(!res.ok)throw Object.assign(new Error('Leaderboard unavailable'),{status:res.status})
       return await res.json()
     }finally{clearTimeout(timer)}
   }
@@ -179,12 +185,13 @@
         .over-card:has(#jf-submit) :is(.over-score-box,.stat-cell,.trace-box){padding-block:5px}
       }
     </style><div class="jf-heading"><span class="jf-cup" aria-hidden="true">🏆</span><div><span role="status">Post your score</span><span class="jf-sub">GLOBAL TOP 10 · ${entry.score.toLocaleString()} PTS</span></div></div>
-    <form><input required maxlength="16" pattern="[A-Za-z0-9_]{1,16}" title="Use letters, numbers or underscores" aria-label="Public nickname" placeholder="Nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Post score</button></form>`;
+    <form><input required maxlength="64" pattern="[A-Za-z0-9_]{1,16}" title="Use 1–16 letters, numbers or underscores" aria-label="Public nickname" placeholder="Nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Post score</button></form>`;
     anchor.after(box);
     const panel=anchor.closest('aside,.overlay-panel');
     if(panel)panel.scrollTop=0;
     const form=box.querySelector('form'),input=form.querySelector('input'),btn=form.querySelector('button'),msg=box.querySelector('[role=status]');
-    input.value=get('orbit.nickname')||'';
+    form.noValidate=true;
+    input.value=(get('orbit.nickname')||'').trim();
     function finish(message){
       form.hidden=true;
       msg.textContent=message;
@@ -195,6 +202,8 @@
     form.onsubmit=async e=>{
       e.preventDefault();
       if(last!==entry||entry.posting||form.hidden)return;
+      input.value=input.value.trim();
+      if(!input.reportValidity())return;
       entry.posting=btn.disabled=input.disabled=true;
       const name=input.value;
       msg.textContent='Posting your score…';
@@ -202,13 +211,14 @@
         const ok=await rpc('arcade_submit',{p_game:slug,p_player:browserId(),p_name:name,p_points:entry.score,p_progress:entry.progress});
         if(ok){put('orbit.nickname',name);entry.posted=true}
         if(last!==entry)return;
-        finish(ok?'✓ Score posted as '+name:'Only your best top 10 score counts.');
-      }catch{
+        finish(ok?'✓ Score posted as '+name:'Your earlier score is higher or tied.');
+      }catch(error){
         btn.disabled=input.disabled=false;
-        msg.textContent='Couldn’t confirm the post. Try again.';
+        msg.textContent=scoreError(error);
+        if(error.status===422)input.select();
       }finally{entry.posting=false}
     };
-    // The server also checks the cutoff atomically when the player submits.
+    // Show the current cutoff while retaining previously posted bests.
     rpc('arcade_top',{p_game:slug}).then(rows=>{
       if(last!==entry||entry.posting||form.hidden||input===document.activeElement)return;
       if(rows.length===10&&entry.score<=rows[9].points)finish('Beat '+rows[9].points.toLocaleString()+' to enter the top 10.');
@@ -288,7 +298,7 @@
   window.addEventListener('keydown',e=>{
     if(document.querySelector('#jf-options[open],#jf-board[open]')||e.target.closest?.('.jf-links,#jf-submit'))e.stopImmediatePropagation();
   },true);
-  window.Arcade={games,date,track,start,end,pause,links,record,privacy,
+  window.Arcade={scoreError,games,date,track,start,end,pause,links,record,privacy,
     get allowed(){return allow},get playing(){return !!run}};
   document.addEventListener('DOMContentLoaded',()=>{
     document.querySelectorAll('[data-arcade]').forEach(el=>el.innerHTML=links(el.dataset.arcade==='result'));
