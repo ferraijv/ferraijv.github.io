@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;overflow:hidden;background:#060819;color:white;font-family:Arial,Helvetica,sans-serif;touch-action:none}
-canvas{position:fixed;inset:0;width:100%;height:100%}
+canvas{touch-action:none;position:fixed;inset:0;width:100%;height:100%}
 header{position:absolute;top:max(21px,env(safe-area-inset-top));left:5%;right:5%;display:flex;gap:10px;align-items:center}
 .stats{display:flex;gap:25px;margin-right:auto}small{font-size:10px;letter-spacing:2px;color:#aabbd8;font-weight:700;display:block;margin-bottom:4px}
 b{font-size:25px;font-variant-numeric:tabular-nums}#best{color:#ffd178}button{cursor:pointer;background:#141e39ad;color:white;border:1px solid #ffffff38;border-radius:50%;width:42px;height:42px;font:bold 19px Arial;display:grid;place-items:center;touch-action:manipulation}
@@ -26,7 +26,7 @@ dialog::backdrop{background:#03061588;backdrop-filter:blur(5px)}h2{font-style:it
 #panel{max-height:94dvh;overflow:auto;touch-action:pan-y}
 @media(max-height:500px){#run{bottom:1%}}
 </style>
-<canvas id="sky"></canvas>
+<canvas oncontextmenu="return false" id="sky"></canvas>
 <header><div class="stats"><div><small>SCORE</small><b id="points">0000</b></div><div><small>BEST</small><b id="best">0000</b></div></div>
 <button id="sound" aria-label="Toggle sound"></button><button id="help" aria-label="How to play">?</button><button hidden id="pause" aria-label="Pause">Ⅱ</button></header>
 <div id="title">ONE MORE<div>ORBIT</div></div>
